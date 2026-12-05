@@ -1,0 +1,626 @@
+{
+  "type": "FeatureCollection",
+  "name": "Turkiye_Diri_Fay_Hatlari",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kuzey Anadolu Fay Zonu (KAF - Ana Kol)",
+        "code": "KAF_ANA",
+        "tip": "Doğrultu Atımlı (Sağ Yanal)",
+        "risk": "Çok Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            26.15,
+            40.55
+          ],
+          [
+            26.85,
+            40.65
+          ],
+          [
+            27.45,
+            40.8
+          ],
+          [
+            28.0,
+            40.85
+          ],
+          [
+            28.75,
+            40.88
+          ],
+          [
+            29.25,
+            40.75
+          ],
+          [
+            29.9,
+            40.72
+          ],
+          [
+            30.3,
+            40.7
+          ],
+          [
+            30.65,
+            40.73
+          ],
+          [
+            31.15,
+            40.75
+          ],
+          [
+            31.6,
+            40.74
+          ],
+          [
+            32.2,
+            40.8
+          ],
+          [
+            32.8,
+            40.9
+          ],
+          [
+            33.6,
+            41.05
+          ],
+          [
+            34.3,
+            41.02
+          ],
+          [
+            35.1,
+            40.92
+          ],
+          [
+            35.8,
+            40.85
+          ],
+          [
+            36.5,
+            40.65
+          ],
+          [
+            37.2,
+            40.4
+          ],
+          [
+            38.0,
+            40.15
+          ],
+          [
+            38.85,
+            39.95
+          ],
+          [
+            39.5,
+            39.75
+          ],
+          [
+            40.0,
+            39.65
+          ],
+          [
+            40.5,
+            39.5
+          ],
+          [
+            41.01,
+            39.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kuzey Anadolu Fayı (Güney Kol - Marmara/Bursa/Balıkesir)",
+        "code": "KAF_GUNEY",
+        "tip": "Doğrultu Atımlı",
+        "risk": "Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            30.5,
+            40.5
+          ],
+          [
+            30.0,
+            40.45
+          ],
+          [
+            29.6,
+            40.43
+          ],
+          [
+            29.15,
+            40.42
+          ],
+          [
+            28.8,
+            40.35
+          ],
+          [
+            28.3,
+            40.28
+          ],
+          [
+            27.95,
+            40.2
+          ],
+          [
+            27.65,
+            40.1
+          ],
+          [
+            27.35,
+            39.9
+          ],
+          [
+            26.9,
+            39.65
+          ],
+          [
+            26.3,
+            39.55
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Doğu Anadolu Fay Zonu (DAF)",
+        "code": "DAF",
+        "tip": "Doğrultu Atımlı (Sol Yanal)",
+        "risk": "Çok Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            41.01,
+            39.3
+          ],
+          [
+            40.5,
+            39.05
+          ],
+          [
+            40.05,
+            38.75
+          ],
+          [
+            39.5,
+            38.48
+          ],
+          [
+            39.05,
+            38.3
+          ],
+          [
+            38.5,
+            38.05
+          ],
+          [
+            37.95,
+            37.85
+          ],
+          [
+            37.5,
+            37.55
+          ],
+          [
+            37.1,
+            37.35
+          ],
+          [
+            36.85,
+            37.1
+          ],
+          [
+            36.55,
+            36.8
+          ],
+          [
+            36.3,
+            36.4
+          ],
+          [
+            36.15,
+            36.1
+          ],
+          [
+            35.95,
+            35.85
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Çardak - Malatya - Göksun Fay Zonu",
+        "code": "CARDAK_MALATYA",
+        "tip": "Doğrultu Atımlı",
+        "risk": "Çok Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            38.3,
+            38.4
+          ],
+          [
+            37.9,
+            38.25
+          ],
+          [
+            37.4,
+            38.15
+          ],
+          [
+            36.9,
+            38.05
+          ],
+          [
+            36.5,
+            38.02
+          ],
+          [
+            36.1,
+            37.95
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Balıkesir - Sındırgı Fay Zonu",
+        "code": "SINDIRGI_FAYI",
+        "tip": "Doğrultu / Normal",
+        "risk": "Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            27.7,
+            39.85
+          ],
+          [
+            27.95,
+            39.65
+          ],
+          [
+            28.18,
+            39.35
+          ],
+          [
+            28.25,
+            39.15
+          ],
+          [
+            28.3,
+            38.9
+          ],
+          [
+            28.4,
+            38.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Gediz Grabeni Fay Zonu",
+        "code": "GEDIZ_GRABEN",
+        "tip": "Normal Fay",
+        "risk": "Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            27.2,
+            38.65
+          ],
+          [
+            27.6,
+            38.55
+          ],
+          [
+            28.15,
+            38.48
+          ],
+          [
+            28.6,
+            38.35
+          ],
+          [
+            29.05,
+            38.15
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Büyük Menderes Fay Zonu",
+        "code": "BUYUK_MENDERES",
+        "tip": "Normal Fay",
+        "risk": "Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            27.25,
+            37.75
+          ],
+          [
+            27.85,
+            37.85
+          ],
+          [
+            28.3,
+            37.9
+          ],
+          [
+            28.8,
+            37.92
+          ],
+          [
+            29.1,
+            37.85
+          ],
+          [
+            29.5,
+            37.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Fethiye - Burdur Fay Zonu",
+        "code": "FETHIYE_BURDUR",
+        "tip": "Doğrultu / Eğik Atımlı",
+        "risk": "Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.95,
+            36.45
+          ],
+          [
+            29.15,
+            36.65
+          ],
+          [
+            29.5,
+            37.1
+          ],
+          [
+            29.9,
+            37.45
+          ],
+          [
+            30.25,
+            37.75
+          ],
+          [
+            30.65,
+            38.05
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Van - Çaldıran Fay Zonu",
+        "code": "VAN_CALDIRAN",
+        "tip": "Doğrultu / Ters Fay",
+        "risk": "Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            42.8,
+            38.55
+          ],
+          [
+            43.3,
+            38.75
+          ],
+          [
+            43.7,
+            38.95
+          ],
+          [
+            44.15,
+            39.15
+          ],
+          [
+            44.4,
+            39.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Helenik & Kıbrıs Dalma-Batma Yayı",
+        "code": "HELENIK_ARC",
+        "tip": "Ters / Dalma-Batma",
+        "risk": "Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            24.5,
+            35.2
+          ],
+          [
+            26.0,
+            35.1
+          ],
+          [
+            27.8,
+            35.5
+          ],
+          [
+            29.5,
+            35.8
+          ],
+          [
+            31.5,
+            35.2
+          ],
+          [
+            33.5,
+            34.8
+          ],
+          [
+            35.5,
+            35.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Tuz Gölü Fay Zonu",
+        "code": "TUZ_GOLU",
+        "tip": "Normal / Doğrultu",
+        "risk": "Orta - Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            32.8,
+            39.4
+          ],
+          [
+            33.15,
+            39.1
+          ],
+          [
+            33.45,
+            38.75
+          ],
+          [
+            33.8,
+            38.35
+          ],
+          [
+            34.15,
+            37.95
+          ],
+          [
+            34.5,
+            37.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Ecemiş Fay Zonu",
+        "code": "ECEMIS",
+        "tip": "Doğrultu Atımlı",
+        "risk": "Orta - Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            35.6,
+            38.8
+          ],
+          [
+            35.3,
+            38.4
+          ],
+          [
+            35.0,
+            38.0
+          ],
+          [
+            34.85,
+            37.6
+          ],
+          [
+            34.75,
+            37.2
+          ],
+          [
+            34.7,
+            36.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Misis - Kozan - Andırın Fay Zonu",
+        "code": "MISIS_KOZAN",
+        "tip": "Doğrultu Atımlı / Ters",
+        "risk": "Yüksek"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            35.45,
+            36.75
+          ],
+          [
+            35.65,
+            37.05
+          ],
+          [
+            35.8,
+            37.4
+          ],
+          [
+            35.95,
+            37.65
+          ],
+          [
+            36.35,
+            37.8
+          ]
+        ]
+      }
+    }
+  ]
+}

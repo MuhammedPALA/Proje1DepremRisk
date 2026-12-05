@@ -1,0 +1,103 @@
+"""
+Proje 1 - Temel Sismolojik Motor, Çapraz Doğrulama, Fay Mesafesi ve SQLite Birim Testleri
+Çalıştırmak için: .venv/bin/python tests/test_core.py
+"""
+import os
+import sys
+import tempfile
+import unittest
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from proje1_deprem_risk import (
+    tekillestir,
+    skor_ekle,
+    en_yakin_fay_bul,
+    konum_risk_karnesi,
+    deprem_senaryo_simulasyonu,
+    sismik_anomali_hesapla,
+    omori_artci_analizi,
+)
+from db_engine import upsert_depremler, load_arsiv_depremler
+
+
+class TestDepremRiskMotoru(unittest.TestCase):
+    def test_tekillestir_ve_capraz_dogrulama(self):
+        df = pd.DataFrame([
+            {"tarih": pd.Timestamp("2026-12-01 10:00:00", tz="UTC"), "enlem": 39.24, "boylam": 28.18, "buyukluk": 4.5, "kaynak": "Kandilli"},
+            {"tarih": pd.Timestamp("2026-12-01 10:00:15", tz="UTC"), "enlem": 39.25, "boylam": 28.19, "buyukluk": 4.3, "kaynak": "AFAD"},
+            {"tarih": pd.Timestamp("2026-12-01 10:00:30", tz="UTC"), "enlem": 39.26, "boylam": 28.20, "buyukluk": 4.6, "kaynak": "USGS"},
+            {"tarih": pd.Timestamp("2026-12-01 12:00:00", tz="UTC"), "enlem": 37.50, "boylam": 35.80, "buyukluk": 3.1, "kaynak": "AFAD"},
+        ])
+        out = tekillestir(df)
+        self.assertEqual(len(out), 2)
+        first = out.iloc[0]
+        self.assertEqual(first["kaynak"], "AFAD")
+        self.assertEqual(first["konsensus_kurum_sayisi"], 3)
+        self.assertAlmostEqual(first["mag_farki_max"], 0.3, places=2)
+
+    def test_mutlak_tamp_skorlama(self):
+        df = pd.DataFrame([
+            {"tarih": pd.Timestamp("2026-12-01 10:00:00", tz="UTC"), "tarih_tr": "2026-12-01 13:00:00", "enlem": 39.75, "boylam": 39.50, "buyukluk": 3.2, "derinlik": 12.0, "il": "Erzincan", "yer": "Erzincan", "kaynak": "AFAD"},
+            {"tarih": pd.Timestamp("2026-12-01 11:00:00", tz="UTC"), "tarih_tr": "2026-12-01 14:00:00", "enlem": 39.75, "boylam": 39.50, "buyukluk": 5.3, "derinlik": 8.0, "il": "Erzincan", "yer": "Erzincan", "kaynak": "AFAD"},
+            {"tarih": pd.Timestamp("2026-12-01 12:00:00", tz="UTC"), "tarih_tr": "2026-12-01 15:00:00", "enlem": 39.92, "boylam": 32.85, "buyukluk": 2.3, "derinlik": 15.0, "il": "Ankara", "yer": "Ankara", "kaynak": "AFAD"},
+        ])
+        skorlu = skor_ekle(df)
+        self.assertEqual(skorlu.iloc[0]["oncelik"], "Orta")
+        self.assertEqual(skorlu.iloc[1]["oncelik"], "Kritik")
+        self.assertIn("S2", skorlu.iloc[1]["tamp_seviye"])
+        self.assertEqual(skorlu.iloc[2]["oncelik"], "Düşük")
+
+    def test_hd_fay_mesafesi_ve_konum_karnesi(self):
+        dist_km, fay_ad = en_yakin_fay_bul(39.75, 39.50)  # Erzincan (KAF üzeri)
+        self.assertLess(dist_km, 25.0)
+        self.assertNotEqual(fay_ad, "Bilinmiyor")
+
+        karne = konum_risk_karnesi(39.75, 39.50, pd.DataFrame(), yaricap_km=50.0)
+        self.assertEqual(karne["il"], "Erzincan")
+        self.assertGreater(karne["risk_skoru"], 0.0)
+
+    def test_sqlite_arsiv_upsert(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_file = os.path.join(tmpdir, "test.db")
+            df = pd.DataFrame([{
+                "tarih": "2026-12-01 10:00:00+00:00", "tarih_tr": "2026-12-01 13:00:00",
+                "buyukluk": 4.2, "derinlik": 10.0, "enlem": 39.24, "boylam": 28.18,
+                "yer": "Sındırgı", "il": "Balıkesir", "saat": 13, "ay": "2026-12",
+                "kaynak": "AFAD", "fay_mesafesi_km": 3.5, "en_yakin_fay": "Sındırgı",
+                "tahmini_mmi": 5.8, "oncelik_skoru": 59.5, "oncelik": "Yüksek",
+                "tamp_seviye": "TAMP S1 (Yerel Müdahale)", "nufus": 1273519,
+                "yogunluk": 87.3, "maruziyet_skoru": 94.1, "kume_id": 0,
+                "konsensus_kurum_sayisi": 2, "konsensus_kaynaklar": "AFAD+Kandilli",
+                "mag_farki_max": 0.1,
+            }])
+            upsert_depremler(df, db_path=db_file)
+            upsert_depremler(df, db_path=db_file)  # İkinci kez yazınca mükerrer olmamalı
+            loaded = load_arsiv_depremler(db_path=db_file)
+            self.assertEqual(len(loaded), 1)
+            self.assertEqual(loaded.iloc[0]["konsensus_kaynaklar"], "AFAD+Kandilli")
+
+    def test_omori_artci_analizi(self):
+        ana_sok = pd.Series({"tarih_tr": "2026-11-01 10:00:00", "enlem": 37.50, "boylam": 35.80, "buyukluk": 5.1})
+        df = pd.DataFrame([
+            {"tarih_tr": "2026-11-01 10:00:00", "enlem": 37.50, "boylam": 35.80, "buyukluk": 5.1},
+            {"tarih_tr": "2026-11-01 14:00:00", "enlem": 37.52, "boylam": 35.82, "buyukluk": 3.4},
+            {"tarih_tr": "2026-11-01 18:00:00", "enlem": 37.51, "boylam": 35.81, "buyukluk": 3.1},
+            {"tarih_tr": "2026-11-02 12:00:00", "enlem": 37.53, "boylam": 35.79, "buyukluk": 2.9},
+            {"tarih_tr": "2026-11-05 12:00:00", "enlem": 37.50, "boylam": 35.81, "buyukluk": 2.5},
+        ])
+        res = omori_artci_analizi(df, ana_sok, yaricap_km=50.0, pencere_gun=10)
+        self.assertEqual(res["artci_sayisi"], 4)
+        self.assertGreater(res["K"], 0.0)
+        self.assertGreaterEqual(res["p"], 0.5)
+
+    def test_deprem_senaryo_simulasyonu(self):
+        sen = deprem_senaryo_simulasyonu(fay_mesafesi_km=5.0, derinlik_km=10.0, buyuklukler=(5.5, 6.5, 7.0))
+        self.assertEqual(len(sen), 3)
+        # Büyüklük arttıkça tahmini yerel MMI kesinlikle artmalı
+        self.assertLess(sen.iloc[0]["Tahmini Yerel MMI"], sen.iloc[2]["Tahmini Yerel MMI"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

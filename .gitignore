@@ -1,0 +1,21 @@
+# Sanal ortamlar ve Python önbellekleri
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# macOS / Editör dosyaları
+.DS_Store
+.idea/
+.vscode/
+
+# Çalışma zamanı logları ve geçici çıktılar
+outputs/streamlit.log
+outputs/deprem_risk_haritasi_canli.html
+outputs/Haftalik_Deprem_Bulteni.pdf
+outputs/Haftalik_Deprem_Bulteni.html
+data/depremler.db
+*.tmp

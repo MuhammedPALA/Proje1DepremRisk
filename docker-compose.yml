@@ -1,0 +1,10 @@
+services:
+  deprem-risk-panel:
+    build: .
+    container_name: turkiye-deprem-risk-platformu
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+      - ./outputs:/app/outputs
+    restart: unless-stopped
