@@ -1,9 +1,12 @@
 # 🌋 Türkiye Deprem Risk, Diri Fay ve İnsani Maruziyet Platformu
 
+[![Canlı Demo](https://img.shields.io/badge/🌐%20Canlı%20Demo-Streamlit%20App-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://proje1depremrisk-fusxdazpm9ype3dcr23yvv.streamlit.app)
+
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://python.org)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Canlı%20Web%20Paneli-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io)
 [![Veri Kaynakları](https://img.shields.io/badge/Veri-AFAD%20%7C%20Kandilli%20%7C%20USGS-0F172A)](#veri-kaynakları)
 [![Fay Verisi](https://img.shields.io/badge/Faylar-983%20GEM%2FMTA%20Segmenti-B91C1C)](#mimari-ve-modüller)
+
+🔗 **Canlı Uygulama:** https://proje1depremrisk-fusxdazpm9ype3dcr23yvv.streamlit.app
 
 **AFAD**, **Boğaziçi Üniversitesi Kandilli Rasathanesi (KOERI)** ve **USGS** sismik veri akışlarını gerçek zamanlı birleştiren; **983 yüksek çözünürlüklü GEM/MTA diri fay segmenti**, **TÜİK 81 il nüfus maruziyeti (HEI)**, **AFAD TAMP (S1–S4) / USGS MMI** kurumsal risk skorlaması, **DBSCAN deprem fırtınası tespiti**, **Gutenberg-Richter ($b$-değeri)**, **Omori-Utsu artçı sönümlenmesi** ve **Deprem Senaryo Simülatörü** sunan uçtan uca karar destek platformu.
 
