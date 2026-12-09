@@ -1,11 +1,7 @@
 """
-Proje 1 - Türkiye 81 İl Canlı Hava Durumu & AFAD/MGM MeteoUYARI Motoru
+Proje 1 - Türkiye 81 İl Canlı Hava Durumu & AFAD/MGM MeteoUYARI Motoru (7 Günlük Tahmin Destekli)
 - Veri Kaynağı: Open-Meteo (81 il tek toplu API isteği, API anahtarsız, küresel erişimli)
 - Renklendirme Standardı: AFAD / MGM MeteoUYARI (MeteoAlarm) 4 Kademeli Renk Sistemi
-  * Yeşil  (#43A047): Uyarı Yok (Normal)
-  * Sarı   (#FBC02D): Potansiyel Tehlikeli
-  * Turuncu (#F57C00): Tehlikeli
-  * Kırmızı (#C62828): Çok Tehlikeli
 """
 import requests
 import pandas as pd
@@ -76,13 +72,6 @@ def il_merkezleri_getir() -> pd.DataFrame:
 
 
 def meteo_uyari_hesapla(yagis_24s: float, ruzgar_hamle: float, kar_24s: float, min_sicaklik: float, max_sicaklik: float) -> tuple[str, str]:
-    """
-    Resmi MGM MeteoUYARI / MeteoAlarm eşiklerine göre (Renk, Sebep) döndürür:
-      - Yağış (24s mm): Sarı 21-50 | Turuncu 51-100 | Kırmızı >100
-      - Rüzgar Hamlesi (km/sa): Sarı 50-74 | Turuncu 75-99 | Kırmızı >=100
-      - Kar (24s cm): Sarı 5-19 | Turuncu 20-49 | Kırmızı >=50
-      - Don / Aşırı Sıcak: Sarı <=-5°C veya >=38°C | Turuncu <=-12°C veya >=42°C
-    """
     seviye = 0
     sebepler = []
 
@@ -122,11 +111,11 @@ def meteo_uyari_hesapla(yagis_24s: float, ruzgar_hamle: float, kar_24s: float, m
     return renk, sebep_str
 
 
-def fetch_turkiye_hava_durumu() -> pd.DataFrame:
-    """81 il için Open-Meteo üzerinden tek toplu istekle canlı hava durumu ve 24s uyarı verisi çeker."""
+def fetch_turkiye_hava_ham_7gun() -> tuple[list, list[str]]:
+    """81 il için 7 günlük Open-Meteo ham verisini ve tarih listesini tek istekte çeker."""
     merkezler = il_merkezleri_getir()
     if merkezler.empty:
-        return pd.DataFrame()
+        return [], []
 
     lats_str = ",".join(merkezler["enlem"].astype(str).tolist())
     lons_str = ",".join(merkezler["boylam"].astype(str).tolist())
@@ -135,15 +124,25 @@ def fetch_turkiye_hava_durumu() -> pd.DataFrame:
         "latitude": lats_str,
         "longitude": lons_str,
         "current": "temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m",
-        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_gusts_10m_max",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max",
         "timezone": "Europe/Istanbul",
-        "forecast_days": 1,
+        "forecast_days": 7,
     }
-    r = requests.get(url, params=params, timeout=25)
+    r = requests.get(url, params=params, timeout=30)
     r.raise_for_status()
     payload = r.json()
     if isinstance(payload, dict):
         payload = [payload]
+
+    tarihler = payload[0].get("daily", {}).get("time", []) if payload else []
+    return payload, tarihler
+
+
+def parse_hava_gun(payload: list, gun_index: int = 0) -> pd.DataFrame:
+    """7 günlük ham Open-Meteo verisinden seçilen gün (0=Bugün..6=+6 Gün) için 81 il tablosu üretir."""
+    merkezler = il_merkezleri_getir()
+    if not payload or merkezler.empty:
+        return pd.DataFrame()
 
     rows = []
     for idx, item in enumerate(payload):
@@ -153,16 +152,33 @@ def fetch_turkiye_hava_durumu() -> pd.DataFrame:
         cur = item.get("current", {})
         day = item.get("daily", {})
 
-        sicaklik = float(cur.get("temperature_2m", 0.0) or 0.0)
-        nem = float(cur.get("relative_humidity_2m", 0.0) or 0.0)
-        anlik_yagis = float(cur.get("precipitation", 0.0) or 0.0)
-        wmo = int(cur.get("weather_code", 0) or 0)
-        ruzgar = float(cur.get("wind_speed_10m", 0.0) or 0.0)
-        hamle = float((day.get("wind_gusts_10m_max") or [cur.get("wind_gusts_10m", 0.0)])[0] or 0.0)
-        yagis_24s = float((day.get("precipitation_sum") or [0.0])[0] or 0.0)
-        kar_24s = float((day.get("snowfall_sum") or [0.0])[0] or 0.0)
-        t_min = float((day.get("temperature_2m_min") or [sicaklik])[0] or sicaklik)
-        t_max = float((day.get("temperature_2m_max") or [sicaklik])[0] or sicaklik)
+        def _d(key, default=0.0):
+            arr = day.get(key) or []
+            if gun_index < len(arr) and arr[gun_index] is not None:
+                return float(arr[gun_index])
+            return float(default)
+
+        t_min = _d("temperature_2m_min", 0.0)
+        t_max = _d("temperature_2m_max", 0.0)
+        yagis_24s = _d("precipitation_sum", 0.0)
+        kar_24s = _d("snowfall_sum", 0.0)
+        hamle = _d("wind_gusts_10m_max", 0.0)
+        ruzgar_max = _d("wind_speed_10m_max", 0.0)
+
+        # 3 günlük toplam yağış (Sel & Heyelan Demo modülü için)
+        yagis_arr = day.get("precipitation_sum") or []
+        yagis_3gun = sum(float(v or 0.0) for v in yagis_arr[:3])
+
+        if gun_index == 0:
+            sicaklik = float(cur.get("temperature_2m", t_max) or t_max)
+            nem = int(round(float(cur.get("relative_humidity_2m", 50.0) or 50.0)))
+            wmo = int(cur.get("weather_code", _d("weather_code", 0)) or 0)
+            ruzgar = float(cur.get("wind_speed_10m", ruzgar_max) or ruzgar_max)
+        else:
+            sicaklik = round((t_min + t_max) / 2.0, 1)
+            nem = int(round(float(cur.get("relative_humidity_2m", 50.0) or 50.0)))
+            wmo = int(_d("weather_code", 0))
+            ruzgar = ruzgar_max
 
         uyari_renk, uyari_sebep = meteo_uyari_hesapla(yagis_24s, hamle, kar_24s, t_min, t_max)
         rows.append({
@@ -176,13 +192,20 @@ def fetch_turkiye_hava_durumu() -> pd.DataFrame:
             "sicaklik_c": round(sicaklik, 1),
             "min_c": round(t_min, 1),
             "max_c": round(t_max, 1),
-            "nem_pct": int(round(nem)),
+            "nem_pct": nem,
             "ruzgar_kmh": round(ruzgar, 1),
             "hamle_kmh": round(hamle, 1),
             "yagis_24s_mm": round(yagis_24s, 1),
+            "yagis_3gun_mm": round(yagis_3gun, 1),
             "kar_24s_cm": round(kar_24s, 1),
         })
     return pd.DataFrame(rows).sort_values(["uyari_oncelik", "hamle_kmh", "yagis_24s_mm"], ascending=False).reset_index(drop=True)
+
+
+def fetch_turkiye_hava_durumu(gun_index: int = 0) -> pd.DataFrame:
+    """Geriye dönük uyumlu yardımcı: seçilen gün için 81 il hava durumunu döndürür."""
+    payload, _ = fetch_turkiye_hava_ham_7gun()
+    return parse_hava_gun(payload, gun_index=gun_index)
 
 
 def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
@@ -201,7 +224,6 @@ def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
     il_map = df_hava.set_index("il").to_dict(orient="index")
 
     if GEO_DATA:
-        # GeoJSON özelliklerine anlık hava bilgilerini enjekte et (hover tooltip için)
         enriched = {"type": "FeatureCollection", "features": []}
         for feat in GEO_DATA.get("features", []):
             raw = feat.get("properties", {}).get("name", "")
@@ -215,7 +237,7 @@ def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
             new_props["uyari_kodu"] = kod
             new_props["uyari_sebebi"] = info.get("uyari_sebebi", "Normal")
             new_props["ozet"] = (
-                f"{info.get('durum', '-')} | {info.get('sicaklik_c', '-')}°C | "
+                f"{info.get('durum', '-')} | {info.get('sicaklik_c', '-')}°C ({info.get('min_c', '-')}..{info.get('max_c', '-')}°C) | "
                 f"Hamle: {info.get('hamle_kmh', '-')} km/sa | Yağış: {info.get('yagis_24s_mm', '-')} mm"
             )
             enriched["features"].append({
@@ -239,7 +261,7 @@ def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
             style_function=style_fn,
             tooltip=folium.GeoJsonTooltip(
                 fields=["il_adi", "uyari_kodu", "uyari_sebebi", "ozet"],
-                aliases=["İl:", "Uyarı Kodu:", "Sebep:", "Anlık Durum:"],
+                aliases=["İl:", "Uyarı Kodu:", "Sebep:", "Durum:"],
                 sticky=True,
             ),
         ).add_to(harita)

@@ -37,8 +37,15 @@ from core import (
     FAULT_DATA,
     renk_getir,
     fetch_turkiye_hava_durumu,
+    fetch_turkiye_hava_ham_7gun,
+    parse_hava_gun,
     hava_durumu_haritasi_olustur,
     UYARI_RENK,
+    fetch_hava_kalitesi_81il,
+    sel_heyelan_riski_hesapla,
+    yangin_hava_riski_hesapla,
+    il_koroplet_haritasi,
+    fetch_acil_altyapi_overpass,
 )
 from db_engine import upsert_depremler, load_arsiv_depremler
 from rapor_uret import rapor_olustur
@@ -260,12 +267,13 @@ st.markdown(
 
 # ---------------- ÜST NAVİGASYON BARI ----------------
 SAYFALAR = [
-    ("harita", "🗺️ Deprem Haritası"),
-    ("hava", "🌦️ Hava & MeteoUYARI"),
-    ("analiz", "📊 İl & Maruziyet"),
-    ("sismik", "🧮 Sismolojik Modeller"),
-    ("konum", "📍 Konum Karnesi"),
-    ("tablo", "📋 Veri & Rapor"),
+    ("harita", "🗺️ Deprem"),
+    ("hava", "🌦️ Hava"),
+    ("analiz", "📊 Analiz"),
+    ("sismik", "🧮 Modeller"),
+    ("konum", "📍 Konum"),
+    ("demo", "🧪 Afet Demo"),
+    ("tablo", "📋 Rapor"),
 ]
 
 if "aktif_sayfa" not in st.session_state:
@@ -405,22 +413,31 @@ if aktif == "harita":
     st.plotly_chart(fig_heat, use_container_width=True)
 
     st.subheader("📑 İlk 15 İle Ait Deprem Kayıtları Listesi")
+    ilk15_iller = ilk15_ozet["İl"].tolist()
+    df_ilk15_veriler = df_filtre[df_filtre["il"].isin(ilk15_iller)].copy()
+
+    # Güncellik + Öncelik Bileşik Skoru: En son depremler üstte, aynı günlerde yüksek öncelikliler öne çıkar
+    dt_ilk15 = pd.to_datetime(df_ilk15_veriler["tarih_tr"], errors="coerce")
+    ref_dt = dt_ilk15.max() if dt_ilk15.notna().any() else pd.Timestamp.now()
+    gecen_gun = np.maximum(0.0, (ref_dt - dt_ilk15).dt.total_seconds().fillna(999999.0) / 86400.0)
+    guncellik_katsayi = 1.0 / (1.0 + gecen_gun / 3.0)
+    df_ilk15_veriler["guncel_oncelik"] = (guncellik_katsayi * (40.0 + df_ilk15_veriler["oncelik_skoru"].fillna(0.0))).round(2)
+
     sira_secenekleri = {
-        "Öncelik Skoru (Yüksekten Düşüğe — Varsayılan)": (["oncelik_skoru", "buyukluk"], [False, False]),
+        "Güncel + Öncelik Dengeli (En Son & Kritik Üstte — Varsayılan)": (["guncel_oncelik", "tarih_tr"], [False, False]),
+        "Tarih (Saf En Yeniden Eskiye)": (["tarih_tr"], [False]),
+        "Öncelik Skoru (Yüksekten Düşüğe)": (["oncelik_skoru", "buyukluk"], [False, False]),
         "Büyüklük (M — En Büyükten Küçüğe)": (["buyukluk", "oncelik_skoru"], [False, False]),
-        "Tarih (En Yeniden Eskiye)": (["tarih_tr"], [False]),
         "İnsani Maruziyet (HEI — En Yüksekten Düşüğe)": (["maruziyet_skoru", "buyukluk"], [False, False]),
         "Faya Mesafe (En Yakından Uzağa)": (["fay_mesafesi_km", "buyukluk"], [True, False]),
     }
     secili_sira = st.selectbox("🔽 Liste Sıralama Kriteri", list(sira_secenekleri.keys()), index=0)
     sira_kol, sira_asc = sira_secenekleri[secili_sira]
 
-    ilk15_iller = ilk15_ozet["İl"].tolist()
-    df_ilk15_veriler = df_filtre[df_filtre["il"].isin(ilk15_iller)].copy()
     liste_kolonlar = [
         c for c in [
             "tarih_tr", "il", "yer", "buyukluk", "derinlik", "tahmini_mmi",
-            "oncelik", "tamp_seviye", "oncelik_skoru", "maruziyet_skoru",
+            "oncelik", "tamp_seviye", "oncelik_skoru", "guncel_oncelik", "maruziyet_skoru",
             "en_yakin_fay", "fay_mesafesi_km", "kaynak"
         ] if c in df_ilk15_veriler.columns
     ]
@@ -432,29 +449,45 @@ if aktif == "harita":
     )
 
 # ==============================================================================
-# SAYFA 1B: 🌦️ TÜRKİYE HAVA DURUMU & AFAD / MGM METEOUYARI HARİTASI
+# SAYFA 1B: 🌦️ TÜRKİYE HAVA DURUMU & AFAD / MGM METEOUYARI HARİTASI (7 GÜNLÜK)
 # ==============================================================================
 elif aktif == "hava":
     st.subheader("🌦️ Türkiye 81 İl Canlı Hava Durumu & AFAD / MGM MeteoUYARI Haritası")
     st.caption(
         "AFAD ve Meteoroloji Genel Müdürlüğü (MGM) tarafından kullanılan 4 kademeli MeteoAlarm/MeteoUYARI "
-        "renk standartlarına (Yeşil · Sarı · Turuncu · Kırmızı) göre 81 ilin canlı meteorolojik risk haritası."
+        "renk standartlarına (Yeşil · Sarı · Turuncu · Kırmızı) göre 81 ilin 7 günlük meteorolojik risk haritası."
     )
 
     @st.cache_data(ttl=900, show_spinner=False)
-    def _hava_yukle():
-        return fetch_turkiye_hava_durumu()
+    def _hava_yukle_7gun():
+        return fetch_turkiye_hava_ham_7gun()
 
-    h_btn_col, h_info_col = st.columns([1, 3])
+    h_day_col, h_btn_col, _ = st.columns([2, 1.2, 1.5])
     if h_btn_col.button("🔄 81 İl Hava Verisini Yenile", use_container_width=True):
-        _hava_yukle.clear()
+        _hava_yukle_7gun.clear()
 
-    with st.spinner("81 ilin canlı meteoroloji verileri çekiliyor (Open-Meteo)..."):
+    with st.spinner("81 ilin 7 günlük canlı meteoroloji verileri çekiliyor (Open-Meteo)..."):
         try:
-            df_hava = _hava_yukle()
+            hava_payload, hava_tarihler = _hava_yukle_7gun()
         except Exception as exc:
             st.error(f"Hava durumu verisi alınamadı: {exc}")
-            df_hava = pd.DataFrame()
+            hava_payload, hava_tarihler = [], []
+
+    gun_etiketleri = []
+    for i, t_str in enumerate(hava_tarihler[:7]):
+        ek = "Bugün" if i == 0 else ("Yarın" if i == 1 else f"+{i} Gün")
+        gun_etiketleri.append(f"{ek} ({t_str})")
+
+    if gun_etiketleri:
+        secili_gun_idx = h_day_col.selectbox(
+            "📅 Tahmin Günü Seçimi (Varsayılan: Bugün)",
+            options=list(range(len(gun_etiketleri))),
+            index=0,
+            format_func=lambda idx: gun_etiketleri[idx],
+        )
+        df_hava = parse_hava_gun(hava_payload, gun_index=secili_gun_idx)
+    else:
+        df_hava = pd.DataFrame()
 
     if not df_hava.empty:
         kirmizi_n = int((df_hava["uyari_kodu"] == "Kırmızı").sum())
@@ -1134,7 +1167,130 @@ elif aktif == "konum":
         st.dataframe(karne["yakin_df"][k_cols], use_container_width=True, height=300, hide_index=True)
 
 # ==============================================================================
-# SAYFA 5: 📋 VERİ TABLOSU & İNDİRME
+# SAYFA 5B: 🧪 AFAD GENEL KONTROL PLANI — ÇOKLU AFET DEMO LABORATUVARI
+# ==============================================================================
+elif aktif == "demo":
+    st.subheader("🧪 AFAD Genel Kontrol Planı — Çoklu Afet Demo Laboratuvarı")
+    st.info(
+        "Bu ekran yeni afet modüllerini canlı test etmen için hazırlanmış bir **Demo alanıdır**. "
+        "Beğendiğin modülleri tek tıkla ana menüye kalıcı sayfa olarak taşıyabiliriz."
+    )
+
+    @st.cache_data(ttl=900, show_spinner=False)
+    def _demo_hava_yukle():
+        p, _ = fetch_turkiye_hava_ham_7gun()
+        return parse_hava_gun(p, gun_index=0)
+
+    @st.cache_data(ttl=900, show_spinner=False)
+    def _demo_aqi_yukle():
+        return fetch_hava_kalitesi_81il()
+
+    t_aqi, t_heyelan, t_yangin, t_altyapi = st.tabs([
+        "💨 Hava Kalitesi & Çöl Tozu",
+        "⛰️ Sel & Heyelan Riski",
+        "🔥 Yangın Hava Riski",
+        "🏕️ Acil Toplanma & Altyapı",
+    ])
+
+    with t_aqi:
+        st.markdown("#### 💨 81 İl Canlı Hava Kalitesi (Avrupa AQI) ve Çöl Tozu Taşınımı")
+        with st.spinner("81 il hava kalitesi ve toz verisi çekiliyor..."):
+            try:
+                df_aqi = _demo_aqi_yukle()
+            except Exception as exc:
+                st.error(f"Hava kalitesi verisi alınamadı: {exc}")
+                df_aqi = pd.DataFrame()
+        if not df_aqi.empty:
+            a1, a2, a3 = st.columns(3)
+            a1.metric("En Yüksek AQI", f"{df_aqi['aqi'].max():.0f}", df_aqi.iloc[0]["il"])
+            a2.metric("Maks. Çöl Tozu", f"{df_aqi['toz_ug_m3'].max():.1f} µg/m³")
+            a3.metric("Hassas / Kötü İl Sayısı", f"{int((df_aqi['aqi'] >= 60).sum())} İl")
+            m_aqi = il_koroplet_haritasi(
+                df_aqi, "aqi", "seviye", "Hava Kalitesi & Toz",
+                lambda r: f"AQI: {r['aqi']:.0f} | PM10: {r['pm10']} | PM2.5: {r['pm25']} | Toz: {r['toz_ug_m3']} µg/m³",
+            )
+            if m_aqi:
+                st_folium(m_aqi, use_container_width=True, height=450, returned_objects=[])
+            st.dataframe(df_aqi.head(20), use_container_width=True, height=300, hide_index=True)
+
+    with t_heyelan:
+        st.markdown("#### ⛰️ 3 Günlük Yağış × AFAD Heyelan Duyarlılık Risk Haritası")
+        with st.spinner("Sel & heyelan tetiklenme riski hesaplanıyor..."):
+            try:
+                df_h0 = _demo_hava_yukle()
+                df_hey = sel_heyelan_riski_hesapla(df_h0)
+            except Exception as exc:
+                st.error(f"Heyelan riski hesaplanamadı: {exc}")
+                df_hey = pd.DataFrame()
+        if not df_hey.empty:
+            hy1, hy2, hy3 = st.columns(3)
+            hy1.metric("En Yüksek Heyelan Riski", f"{df_hey['risk_skoru'].max():.1f}/100", df_hey.iloc[0]["il"])
+            hy2.metric("Yüksek/Çok Yüksek İl", f"{int((df_hey['risk_skoru'] >= 45).sum())} İl")
+            hy3.metric("Maks. 3 Günlük Yağış", f"{df_hey['yagis_3gun_mm'].max():.1f} mm")
+            m_hey = il_koroplet_haritasi(
+                df_hey, "risk_skoru", "risk_sinifi", "Sel & Heyelan Riski",
+                lambda r: f"Skor: {r['risk_skoru']}/100 | 3G Yağış: {r['yagis_3gun_mm']} mm | Katsayı: {r['heyelan_katsayi']}x",
+            )
+            if m_hey:
+                st_folium(m_hey, use_container_width=True, height=450, returned_objects=[])
+            st.dataframe(df_hey.head(20), use_container_width=True, height=300, hide_index=True)
+
+    with t_yangin:
+        st.markdown("#### 🔥 81 İl Orman Yangını Hava Risk İndeksi (Sıcaklık · Nem · Rüzgar)")
+        with st.spinner("Yangın hava riski hesaplanıyor..."):
+            try:
+                df_h0 = _demo_hava_yukle()
+                df_yan = yangin_hava_riski_hesapla(df_h0)
+            except Exception as exc:
+                st.error(f"Yangın riski hesaplanamadı: {exc}")
+                df_yan = pd.DataFrame()
+        if not df_yan.empty:
+            y1, y2, y3 = st.columns(3)
+            y1.metric("Maks. Yangın Riski", f"{df_yan['yangin_skoru'].max():.1f}/100", df_yan.iloc[0]["il"])
+            y2.metric("Yüksek/Ekstrem İl", f"{int((df_yan['yangin_skoru'] >= 45).sum())} İl")
+            y3.metric("En Düşük Nem", f"%{int(df_yan['nem_pct'].min())}")
+            m_yan = il_koroplet_haritasi(
+                df_yan, "yangin_skoru", "yangin_sinifi", "Yangın Hava Riski",
+                lambda r: f"Skor: {r['yangin_skoru']}/100 | Maks: {r['max_c']}°C | Nem: %{r['nem_pct']} | Hamle: {r['hamle_kmh']} km/sa",
+            )
+            if m_yan:
+                st_folium(m_yan, use_container_width=True, height=450, returned_objects=[])
+            st.dataframe(df_yan.head(20), use_container_width=True, height=300, hide_index=True)
+
+    with t_altyapi:
+        st.markdown("#### 🏕️ Acil Toplanma Alanları, Hastaneler ve İtfaiye (OpenStreetMap Canlı Sorgu)")
+        ac1, ac2, ac3 = st.columns([1, 1, 1])
+        a_lat = ac1.number_input("Enlem (°N)", min_value=35.0, max_value=42.5, value=float(st.session_state.get("konum_tik_lat", 41.0082)), step=0.02, format="%.4f", key="demo_alt_lat")
+        a_lon = ac2.number_input("Boylam (°E)", min_value=25.5, max_value=45.5, value=float(st.session_state.get("konum_tik_lon", 28.9784)), step=0.02, format="%.4f", key="demo_alt_lon")
+        a_rad = ac3.slider("Tarama Yarıçapı (metre)", min_value=1000, max_value=5000, value=2500, step=500, key="demo_alt_rad")
+
+        if st.button("🔎 Çevredeki Acil Altyapıyı Canlı Sorgula", type="primary"):
+            with st.spinner("OpenStreetMap Overpass API sorgulanıyor..."):
+                try:
+                    df_alt = fetch_acil_altyapi_overpass(a_lat, a_lon, yaricap_m=int(a_rad))
+                    st.session_state["demo_alt_df"] = df_alt
+                except Exception as exc:
+                    st.error(f"Overpass sorgu hatası (yoğunluk olabilir, tekrar deneyin): {exc}")
+
+        df_alt_res = st.session_state.get("demo_alt_df")
+        if df_alt_res is not None:
+            if not df_alt_res.empty:
+                m_alt = folium.Map(location=[a_lat, a_lon], zoom_start=14, tiles="OpenStreetMap")
+                folium.Marker([a_lat, a_lon], tooltip="Seçili Konum", icon=folium.Icon(color="blue", icon="user", prefix="fa")).add_to(m_alt)
+                for _, rr in df_alt_res.iterrows():
+                    col_i = "red" if "Hastane" in rr["Tür"] else ("orange" if "İtfaiye" in rr["Tür"] else "green")
+                    folium.Marker(
+                        [rr["enlem"], rr["boylam"]],
+                        tooltip=f"{rr['Tür']}: {rr['Ad']} ({rr['Mesafe (km)']} km)",
+                        icon=folium.Icon(color=col_i),
+                    ).add_to(m_alt)
+                st_folium(m_alt, use_container_width=True, height=400, returned_objects=[])
+                st.dataframe(df_alt_res[["Tür", "Ad", "Mesafe (km)"]], use_container_width=True, height=280, hide_index=True)
+            else:
+                st.warning("Bu yarıçapta kayıtlı tesis bulunamadı; yarıçapı artırmayı deneyin.")
+
+# ==============================================================================
+# SAYFA 6: 📋 VERİ TABLOSU & İNDİRME
 # ==============================================================================
 elif aktif == "tablo":
     st.subheader("📋 Filtrelenmiş Deprem Veri Tablosu ve Bülten Dışa Aktarım")

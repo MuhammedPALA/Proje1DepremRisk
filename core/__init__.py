@@ -19,5 +19,10 @@ from core.maps import (
     renk_getir, _il_rengi, interaktif_harita_olustur, harita_duzelt,
 )
 from core.weather import (
-    UYARI_RENK, meteo_uyari_hesapla, fetch_turkiye_hava_durumu, hava_durumu_haritasi_olustur,
+    UYARI_RENK, meteo_uyari_hesapla, fetch_turkiye_hava_durumu,
+    fetch_turkiye_hava_ham_7gun, parse_hava_gun, hava_durumu_haritasi_olustur,
+)
+from core.hazards import (
+    fetch_hava_kalitesi_81il, sel_heyelan_riski_hesapla,
+    yangin_hava_riski_hesapla, il_koroplet_haritasi, fetch_acil_altyapi_overpass,
 )
