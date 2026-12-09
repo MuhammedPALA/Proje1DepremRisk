@@ -19,28 +19,36 @@ import plotly.express as px
 import plotly.graph_objects as go
 from streamlit_folium import st_folium
 
-from core import (
+from core.geo import FAULT_DATA
+from core.fetcher import (
     fetch_afad_recent,
     fetch_afad_history,
     fetch_kandilli,
     fetch_usgs_history,
     clean_df,
     tekillestir,
+)
+from core.models import (
     skor_ekle,
     dbscan_kumele,
     gutenberg_richter_b_degeri,
-    interaktif_harita_olustur,
     konum_risk_karnesi,
     deprem_senaryo_simulasyonu,
     sismik_anomali_hesapla,
     omori_artci_analizi,
-    FAULT_DATA,
+)
+from core.maps import (
+    interaktif_harita_olustur,
     renk_getir,
+)
+from core.weather import (
     fetch_turkiye_hava_durumu,
     fetch_turkiye_hava_ham_7gun,
     parse_hava_gun,
     hava_durumu_haritasi_olustur,
     UYARI_RENK,
+)
+from core.hazards import (
     fetch_hava_kalitesi_81il,
     sel_heyelan_riski_hesapla,
     yangin_hava_riski_hesapla,
