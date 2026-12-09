@@ -19,6 +19,7 @@ from proje1_deprem_risk import (
     sismik_anomali_hesapla,
     omori_artci_analizi,
 )
+from core.weather import meteo_uyari_hesapla
 from db_engine import upsert_depremler, load_arsiv_depremler
 
 
@@ -97,6 +98,12 @@ class TestDepremRiskMotoru(unittest.TestCase):
         self.assertEqual(len(sen), 3)
         # Büyüklük arttıkça tahmini yerel MMI kesinlikle artmalı
         self.assertLess(sen.iloc[0]["Tahmini Yerel MMI"], sen.iloc[2]["Tahmini Yerel MMI"])
+
+    def test_meteo_uyari_renk_kodlari(self):
+        self.assertEqual(meteo_uyari_hesapla(0, 20, 0, 10, 20)[0], "Yeşil")
+        self.assertEqual(meteo_uyari_hesapla(30, 20, 0, 10, 20)[0], "Sarı")
+        self.assertEqual(meteo_uyari_hesapla(10, 82, 0, 5, 12)[0], "Turuncu")
+        self.assertEqual(meteo_uyari_hesapla(120, 40, 0, 8, 15)[0], "Kırmızı")
 
 
 if __name__ == "__main__":

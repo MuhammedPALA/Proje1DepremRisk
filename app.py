@@ -36,6 +36,9 @@ from core import (
     omori_artci_analizi,
     FAULT_DATA,
     renk_getir,
+    fetch_turkiye_hava_durumu,
+    hava_durumu_haritasi_olustur,
+    UYARI_RENK,
 )
 from db_engine import upsert_depremler, load_arsiv_depremler
 from rapor_uret import rapor_olustur
@@ -257,10 +260,11 @@ st.markdown(
 
 # ---------------- ÜST NAVİGASYON BARI ----------------
 SAYFALAR = [
-    ("harita", "🗺️ İnteraktif Harita"),
+    ("harita", "🗺️ Deprem Haritası"),
+    ("hava", "🌦️ Hava & MeteoUYARI"),
     ("analiz", "📊 İl & Maruziyet"),
     ("sismik", "🧮 Sismolojik Modeller"),
-    ("konum", "📍 Konum Risk Karnesi"),
+    ("konum", "📍 Konum Karnesi"),
     ("tablo", "📋 Veri & Rapor"),
 ]
 
@@ -426,6 +430,115 @@ if aktif == "harita":
         height=380,
         hide_index=True,
     )
+
+# ==============================================================================
+# SAYFA 1B: 🌦️ TÜRKİYE HAVA DURUMU & AFAD / MGM METEOUYARI HARİTASI
+# ==============================================================================
+elif aktif == "hava":
+    st.subheader("🌦️ Türkiye 81 İl Canlı Hava Durumu & AFAD / MGM MeteoUYARI Haritası")
+    st.caption(
+        "AFAD ve Meteoroloji Genel Müdürlüğü (MGM) tarafından kullanılan 4 kademeli MeteoAlarm/MeteoUYARI "
+        "renk standartlarına (Yeşil · Sarı · Turuncu · Kırmızı) göre 81 ilin canlı meteorolojik risk haritası."
+    )
+
+    @st.cache_data(ttl=900, show_spinner=False)
+    def _hava_yukle():
+        return fetch_turkiye_hava_durumu()
+
+    h_btn_col, h_info_col = st.columns([1, 3])
+    if h_btn_col.button("🔄 81 İl Hava Verisini Yenile", use_container_width=True):
+        _hava_yukle.clear()
+
+    with st.spinner("81 ilin canlı meteoroloji verileri çekiliyor (Open-Meteo)..."):
+        try:
+            df_hava = _hava_yukle()
+        except Exception as exc:
+            st.error(f"Hava durumu verisi alınamadı: {exc}")
+            df_hava = pd.DataFrame()
+
+    if not df_hava.empty:
+        kirmizi_n = int((df_hava["uyari_kodu"] == "Kırmızı").sum())
+        turuncu_n = int((df_hava["uyari_kodu"] == "Turuncu").sum())
+        sari_n = int((df_hava["uyari_kodu"] == "Sarı").sum())
+        maks_hamle = float(df_hava["hamle_kmh"].max())
+        maks_yagis = float(df_hava["yagis_24s_mm"].max())
+
+        hk1, hk2, hk3, hk4, hk5 = st.columns(5)
+        hk1.metric("🔴 Kırmızı Alarm", f"{kirmizi_n} İl")
+        hk2.metric("🟠 Turuncu Alarm", f"{turuncu_n} İl")
+        hk3.metric("🟡 Sarı Uyarı", f"{sari_n} İl")
+        hk4.metric("💨 Maks. Rüzgar Hamlesi", f"{maks_hamle:.0f} km/sa")
+        hk5.metric("🌧️ Maks. 24s Yağış", f"{maks_yagis:.1f} mm")
+
+        h_harita = hava_durumu_haritasi_olustur(df_hava)
+        if h_harita is not None:
+            st_folium(h_harita, use_container_width=True, height=540, returned_objects=[])
+
+        st.divider()
+        hc1, hc2 = st.columns(2)
+        with hc1:
+            top_ruzgar = df_hava.sort_values("hamle_kmh", ascending=False).head(12)
+            fig_w = px.bar(
+                top_ruzgar,
+                x="hamle_kmh",
+                y="il",
+                orientation="h",
+                color="uyari_kodu",
+                color_discrete_map=UYARI_RENK,
+                title="💨 En Kuvvetli Rüzgar Hamlesi Beklenen 12 İl (km/sa)",
+                labels={"hamle_kmh": "Maks. Hamle (km/sa)", "il": "İl", "uyari_kodu": "Uyarı"},
+            )
+            fig_w.update_layout(yaxis={"categoryorder": "total ascending"}, height=390)
+            st.plotly_chart(fig_w, use_container_width=True)
+
+        with hc2:
+            top_yagis = df_hava.sort_values("yagis_24s_mm", ascending=False).head(12)
+            fig_r = px.bar(
+                top_yagis,
+                x="yagis_24s_mm",
+                y="il",
+                orientation="h",
+                color="uyari_kodu",
+                color_discrete_map=UYARI_RENK,
+                title="🌧️ 24 Saatlik En Yüksek Yağış Beklenen 12 İl (mm)",
+                labels={"yagis_24s_mm": "24s Toplam Yağış (mm)", "il": "İl", "uyari_kodu": "Uyarı"},
+            )
+            fig_r.update_layout(yaxis={"categoryorder": "total ascending"}, height=390)
+            st.plotly_chart(fig_r, use_container_width=True)
+
+        st.markdown("#### 📋 81 İl Canlı Meteoroloji & MeteoUYARI Tablosu")
+        uyari_filtre = st.multiselect(
+            "Uyarı Koduna Göre Filtrele",
+            options=["Kırmızı", "Turuncu", "Sarı", "Yeşil"],
+            default=["Kırmızı", "Turuncu", "Sarı", "Yeşil"],
+        )
+        goster_hava = df_hava[df_hava["uyari_kodu"].isin(uyari_filtre)][[
+            "il", "uyari_kodu", "uyari_sebebi", "durum", "sicaklik_c", "min_c", "max_c",
+            "nem_pct", "ruzgar_kmh", "hamle_kmh", "yagis_24s_mm", "kar_24s_cm"
+        ]].rename(columns={
+            "il": "İl",
+            "uyari_kodu": "Uyarı Kodu",
+            "uyari_sebebi": "Uyarı Sebebi",
+            "durum": "Hava Durumu",
+            "sicaklik_c": "Anlık (°C)",
+            "min_c": "Min (°C)",
+            "max_c": "Maks (°C)",
+            "nem_pct": "Nem (%)",
+            "ruzgar_kmh": "Rüzgar (km/sa)",
+            "hamle_kmh": "Hamle (km/sa)",
+            "yagis_24s_mm": "24s Yağış (mm)",
+            "kar_24s_cm": "24s Kar (cm)",
+        })
+        st.dataframe(goster_hava, use_container_width=True, height=420, hide_index=True)
+
+        st.markdown(
+            '<div class="info-card"><b>ℹ️ AFAD / MGM MeteoUYARI Eşik Standardı:</b> '
+            '<b>Yağış (24s):</b> Sarı 21–50 mm · Turuncu 51–100 mm · Kırmızı &gt;100 mm &nbsp;|&nbsp; '
+            '<b>Rüzgar Hamlesi:</b> Sarı 50–74 · Turuncu 75–99 · Kırmızı ≥100 km/sa &nbsp;|&nbsp; '
+            '<b>Kar (24s):</b> Sarı 5–19 · Turuncu 20–49 · Kırmızı ≥50 cm &nbsp;|&nbsp; '
+            '<b>Don/Sıcak:</b> Sarı ≤-5°C / ≥38°C · Turuncu ≤-12°C / ≥42°C.</div>',
+            unsafe_allow_html=True,
+        )
 
 # ==============================================================================
 # SAYFA 2: 📊 İL & MARUZİYET ANALİZİ (0-30 KM 4X, 30-50 KM 2X DERİNLİK GRAFİĞİ)
