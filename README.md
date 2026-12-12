@@ -1,30 +1,30 @@
-# 🌋 Türkiye Deprem Risk, Diri Fay ve İnsani Maruziyet Platformu
+# 🌋 Türkiye Çoklu Afet (Deprem, Diri Fay & MeteoUYARI) Risk Platformu
 
 [![Canlı Demo](https://img.shields.io/badge/🌐%20Canlı%20Demo-Streamlit%20App-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://proje1depremrisk-fusxdazpm9ype3dcr23yvv.streamlit.app)
 
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://python.org)
-[![Veri Kaynakları](https://img.shields.io/badge/Veri-AFAD%20%7C%20Kandilli%20%7C%20USGS-0F172A)](#veri-kaynakları)
+[![Veri Kaynakları](https://img.shields.io/badge/Veri-AFAD%20%7C%20Kandilli%20%7C%20USGS%20%7C%20Open--Meteo-0F172A)](#mimari-ve-modüller)
 [![Fay Verisi](https://img.shields.io/badge/Faylar-983%20GEM%2FMTA%20Segmenti-B91C1C)](#mimari-ve-modüller)
+[![Bulut Arşiv](https://img.shields.io/badge/Arşiv-GitHub%20Actions%206%20Saatte%20Bir-16A34A)](#kalıcı-bulut-arşivi)
 
 🔗 **Canlı Uygulama:** https://proje1depremrisk-fusxdazpm9ype3dcr23yvv.streamlit.app
 
-**AFAD**, **Boğaziçi Üniversitesi Kandilli Rasathanesi (KOERI)** ve **USGS** sismik veri akışlarını gerçek zamanlı birleştiren; **983 yüksek çözünürlüklü GEM/MTA diri fay segmenti**, **TÜİK 81 il nüfus maruziyeti (HEI)**, **AFAD TAMP (S1–S4) / USGS MMI** kurumsal risk skorlaması, **DBSCAN deprem fırtınası tespiti**, **Gutenberg-Richter ($b$-değeri)**, **Omori-Utsu artçı sönümlenmesi** ve **Deprem Senaryo Simülatörü** sunan uçtan uca karar destek platformu.
+**AFAD**, **Boğaziçi Üniversitesi Kandilli Rasathanesi (KOERI)**, **USGS** ve **Open-Meteo (AFAD/MGM MeteoUYARI eşikleri)** veri akışlarını gerçek zamanlı birleştiren; **983 yüksek çözünürlüklü GEM/MTA diri fay segmenti**, **TÜİK 81 il nüfus maruziyeti (HEI)**, **AFAD TAMP (S1–S4) / USGS MMI** kurumsal risk skorlaması, **7 günlük 81 il MeteoUYARI haritası**, **4 sekmeli AFAD Çoklu Afet Demo Laboratuvarı**, **GitHub Actions kalıcı bulut arşivi** ve **mobil uygulama uyumlu JSON REST API (`api.py`)** sunan uçtan uca karar destek platformu.
 
 ---
 
 ## ✨ Öne Çıkan Özellikler
 
-* **📡 3 Kurumlu Çapraz Doğrulama (Konsensüs):** AFAD (7 gün $M \ge 2.0$ + 12 ay $M \ge 3.0$), Kandilli ($M \ge 2.0$) ve USGS (12 ay $M \ge 3.0$) verilerini kronolojik olarak tekilleştirir; birden fazla kurumun ortak yakaladığı depremlerde kurum sayısını ve büyüklük sapmasını ($\Delta M$) raporlar.
-* **🗺️ Koordinat Tabanlı İl Tespiti & 983 GEM/MTA Diri Fay:** Metin tabanlı yanlış eşleşmeleri sıfırlayan Point-in-Polygon il tanıma ve bounding-box hızlandırmalı en yakın diri fay mesafesi (km) hesabı.
-* **🚨 Kurumsal Mutlak Risk Modeli (TAMP & MMI):** Göreceli Min-Max yerine fiziksel odak derinliği, fay yakınlığı ve tahmini merkez üssü şiddetine ($I_0$ MMI) dayalı 4 kademeli sınıflandırma (`Kritik / TAMP S2–S4`, `Yüksek / TAMP S1`, `Orta`, `Düşük`).
-* **👥 İnsani Maruziyet Endeksi (HEI):** Sismik öncelik skorunu TÜİK il nüfus yoğunluğuyla ($\text{kişi/km}^2$) ağırlıklandırarak acil müdahale önceliğini belirler.
-* **🧮 İleri Sismolojik Modeller:**
-  * **Homojen Gutenberg-Richter ($b$-değeri):** 12 aylık ($M_c = 3.0$) ve son 7 günlük ($M_c = 2.0$) pencerelerde ayrı ayrı tektonik gerilim analizi.
-  * **DBSCAN Deprem Fırtınası Kümeleme:** Haversine mesafesiyle ($30\text{ km}$, $\ge 5$ deprem) aktif kümeleri otomatik yakalar.
-  * **Omori-Utsu Artçı Azalım Eğrisi:** $M \ge 4.2$ ana şok sonrası gerçek artçılara $n(t) = K / (t + c)^p$ uyumu.
-  * **Sismik Anomali Skoru & Zaman Animasyonu:** İl bazlı 7 günlük aktivite sıçramaları ve günlük yayılım animasyonu.
-* **📍 Tek Tıkla Konum Risk Karnesi & Senaryo Simülatörü:** Haritada tıklanan herhangi bir noktanın diri faya uzaklığını, $50\text{ km}$ çevresindeki depremleri ve en yakın fayın $5.5\text{--}7.5\text{ M}$ kırılması durumunda oluşacak yerel MMI şiddetini anında simüle eder.
-* **🗄️ SQLite Tarihsel Arşiv & 📄 Otomatik PDF/HTML Bülten:** `data/depremler.db` ile kalıcı arşiv ve tek tıkla çok sayfalı kurumsal PDF/HTML bülten üretimi.
+* **📡 3 Kurumlu Çapraz Doğrulama (Konsensüs) & Otomatik Canlı Senkronizasyon:** AFAD (7 gün $M \ge 2.0$ + 12 ay $M \ge 3.0$), Kandilli ($M \ge 2.0$) ve USGS (12 ay $M \ge 3.0$) verilerini kronolojik olarak tekilleştirir; sayfa açıldığında 5 dakikalık akıllı önbellekle otomatik güncellenir.
+* **☁️ Kalıcı Bulut Arşivi (GitHub Actions):** `.github/workflows/daily_sync.yml` her 6 saatte bir `bulut_arsiv_guncelle.py` betiğini çalıştırarak yeni kayıtları `data/temiz_deprem_verisi.csv` ile birleştirip depoya işler; Streamlit Cloud yeniden başlasa dahi tarihsel arşiv sıfırlanmaz.
+* **🌦️ 7 Günlük 81 İl AFAD / MGM MeteoUYARI Haritası:** Varsayılan olarak **Bugün** seçili gün seçici ile önümüzdeki 7 gün için 81 ilin meteorolojik risklerini resmi 4 renkli sistemde (`Yeşil`, `Sarı`, `Turuncu`, `Kırmızı`) haritalar.
+* **🧪 AFAD Çoklu Afet Demo Laboratuvarı:** Hava Kalitesi & Çöl Tozu (PM2.5 / PM10 / EAQI), Sel & Heyelan Riski, Orman Yangını Hava Riski ve OSM Overpass Acil Altyapı (hastane, itfaiye, toplanma alanları) ekranlarını tek çatı altında sunar.
+* **🗺️ Koordinat Tabanlı İl Tespiti & 983 GEM/MTA Diri Fay:** Point-in-Polygon il tanıma ve bounding-box hızlandırmalı en yakın diri fay mesafesi (km) hesabı.
+* **🚨 Kurumsal Mutlak Risk Modeli (TAMP & MMI) & HEI:** Fiziksel odak derinliği, fay yakınlığı ve tahmini merkez üssü şiddetine ($I_0$ MMI) dayalı 4 kademeli sınıflandırma + TÜİK nüfus yoğunluğu ağırlıklı İnsani Maruziyet Endeksi.
+* **🧮 İleri Sismolojik Modeller:** Homojen Gutenberg-Richter ($b$-değeri, 12ay $M_c=3.0$ & 7g $M_c=2.0$), DBSCAN Deprem Fırtınası Kümeleme, Omori-Utsu Artçı Azalım Eğrisi, Sismik Anomali Skoru ve Zaman Animasyonu.
+* **📍 Tek Tıkla Konum Risk Karnesi & Senaryo Simülatörü:** Haritada tıklanan noktanın diri faya uzaklığını ve $5.5\text{--}7.5\text{ M}$ kırılma senaryolarını anında hesaplar.
+* **📱 Mobil UX & JSON REST API (`api.py`):** Responsive mobil arayüz + Flutter / React Native / PWA mobil uygulamalarının ve anlık push bildirimlerinin doğrudan tüketebileceği Starlette/Uvicorn JSON API.
+* **📄 Çoklu Afet PDF & HTML Bülteni:** Deprem KPI'ları + 81 il MeteoUYARI özet sayfasını içeren çok sayfalı A4 PDF ve paylaşılabilir HTML bülteni.
 
 ---
 
@@ -33,12 +33,13 @@
 ```mermaid
 flowchart LR
     A["AFAD + Kandilli + USGS"] --> B["core/fetcher.py\n(Çapraz Doğrulama)"]
+    M["Open-Meteo + OSM"] --> W["core/weather.py & hazards.py\n(MeteoUYARI & Çoklu Afet)"]
     B --> C["core/geo.py\n(81 İl + 983 GEM/MTA Fay)"]
     C --> D["core/models.py\n(TAMP/MMI, HEI, DBSCAN, b-değeri, Omori)"]
-    D --> E["db_engine.py\n(SQLite Arşiv)"]
-    D --> F["core/maps.py\n(Esri + Folium)"]
-    E & F --> G["app.py\n(Streamlit Web Paneli)"]
-    E --> H["rapor_uret.py\n(PDF & HTML Bülten)"]
+    D --> E["bulut_arsiv_guncelle.py\n(GitHub Actions + SQLite/CSV)"]
+    D & W --> F["views/* + app.py\n(Modüler Streamlit Web + Mobil UX)"]
+    D & W --> API["api.py\n(Mobil JSON REST API)"]
+    D & W --> H["rapor_uret.py\n(Çoklu Afet PDF & HTML Bülten)"]
 ```
 
 | Dosya / Klasör | Görev |
@@ -47,24 +48,32 @@ flowchart LR
 | `core/fetcher.py` | AFAD (7g + 12ay), Kandilli, USGS veri çekme, temizleme ve konsensüs tekilleştirme |
 | `core/models.py` | TAMP/MMI skorlama, TÜİK HEI, DBSCAN, Gutenberg-Richter, Omori-Utsu, Senaryo Simülatörü |
 | `core/maps.py` | Esri tabanlı, diri fay + DBSCAN katmanlı interaktif Folium harita motoru |
-| `db_engine.py` | Kalıcı SQLite (`data/depremler.db`) `UPSERT` arşiv motoru |
-| `app.py` | 5 sayfalı interaktif Streamlit + Plotly + Folium canlı web arayüzü |
-| `rapor_uret.py` | Çok sayfalı A4 PDF ve paylaşılabilir HTML durum bülteni üretici |
-| `proje1_deprem_risk.py` | Terminalden uçtan uca veri çekme, arşivleme ve harita üretim giriş noktası |
-| `proje1_deprem_risk.ipynb` | Google Colab / Jupyter uyumlu etkileşimli analiz defteri |
+| `core/weather.py` | 81 il 7 günlük Open-Meteo + AFAD/MGM MeteoUYARI 4 renkli harita motoru |
+| `core/hazards.py` | Hava kalitesi/toz, sel/heyelan, yangın riski ve OSM acil altyapı modülleri |
+| `views/` | `deprem_view.py`, `hava_view.py`, `analiz_view.py`, `sismik_view.py`, `konum_view.py`, `demo_view.py`, `rapor_view.py` |
+| `app.py` | Mobil uyumlu CSS ve otomatik canlı senkronizasyonlu modüler Streamlit orkestratörü |
+| `api.py` | Mobil uygulama (Flutter/RN/PWA) için CORS destekli Starlette JSON REST API |
+| `bulut_arsiv_guncelle.py` | GitHub Actions tarafından 6 saatte bir çalıştırılan kalıcı arşiv birleştirme betiği |
+| `.github/workflows/daily_sync.yml` | 6 saatlik otomatik bulut arşiv güncelleme iş akışı |
+| `db_engine.py` | Yerel SQLite (`data/depremler.db`) `UPSERT` arşiv motoru |
+| `rapor_uret.py` | Deprem + MeteoUYARI çok sayfalı A4 PDF ve HTML durum bülteni üretici |
 | `tests/test_core.py` | Çapraz doğrulama, TAMP skorlama, fay mesafesi, Omori, senaryo ve SQLite birim testleri |
 
 ---
 
-## 📊 Örnek Analiz Çıktıları
+## 📱 Mobil Uygulama JSON API Uç Noktaları (`api.py`)
 
-| Master İnfografik Panosu | Diri Fay & Risk Haritası |
-| :---: | :---: |
-| ![Master Dashboard](outputs/07_deprem_analiz_panosu.png) | ![Diri Fay Haritası](outputs/05_turkiye_statik_risk_haritasi.png) |
+```bash
+uvicorn api:app --host 0.0.0.0 --port 8000
+```
 
-| İnsani Maruziyet (HEI) & b-Değeri | DBSCAN Deprem Kümeleri |
-| :---: | :---: |
-| ![HEI ve b-değeri](outputs/08_nufus_maruziyet_ve_b_degeri.png) | ![DBSCAN Kümeleri](outputs/09_dbscan_deprem_kumeleri.png) |
+| Uç Nokta | Açıklama |
+| :--- | :--- |
+| `GET /api/health` | Servis durumu ve arşiv kayıt sayısı |
+| `GET /api/depremler?il=Balıkesir&min_mag=2.5&limit=50` | Filtrelenebilir, en yeni + öncelik sıralı deprem JSON listesi |
+| `GET /api/hava?gun=0&il=` | 81 il için 0–6 gün arası MeteoUYARI hava durumu JSON'ı |
+| `GET /api/konum-risk?lat=41.0082&lon=28.9784&yaricap_km=50` | Konum risk karnesi + fay kırılma senaryo simülasyonu JSON'ı |
+| `GET /api/uyarilar?min_mag=3.5` | Mobil push bildirimleri için birleşik Kritik Deprem + Kırmızı/Turuncu MeteoUYARI akışı |
 
 ---
 
@@ -76,13 +85,16 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1) Verileri canlı çek, SQLite arşivi ve haritayı üret:
+# 1) Verileri canlı çek, arşivi ve haritaları üret:
 python proje1_deprem_risk.py
 
 # 2) Canlı Web Panelini başlat (http://localhost:8501):
 streamlit run app.py
 
-# 3) Kurumsal PDF & HTML bülten üret:
+# 3) Mobil JSON API sunucusunu başlat (http://localhost:8000/api/health):
+uvicorn api:app --host 0.0.0.0 --port 8000
+
+# 4) Çoklu Afet PDF & HTML bülten üret:
 python rapor_uret.py
 ```
 
@@ -92,12 +104,7 @@ docker compose up --build
 # Tarayıcıdan aç: http://localhost:8501
 ```
 
-### 3. Streamlit Community Cloud (Ücretsiz Canlı Yayın)
-1. Bu klasörü bir GitHub deposuna yükleyin (`git init && git add . && git commit -m "Initial release"`).
-2. [share.streamlit.io](https://share.streamlit.io) adresinde **New app** seçin.
-3. Ana dosya olarak `app.py` dosyasını gösterip **Deploy** tuşuna basın (`.streamlit/config.toml` ve `requirements.txt` otomatik tanınır).
-
-### 4. Birim Testlerini Çalıştırma
+### 3. Birim Testlerini Çalıştırma
 ```bash
 python tests/test_core.py
 ```

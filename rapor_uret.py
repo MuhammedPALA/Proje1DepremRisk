@@ -1,5 +1,7 @@
 """
-Proje 1 (Faz 4) - Otomatik Sismik Durum Bülteni Motoru (PDF & HTML)
+Proje 1 (V3) - Otomatik Çoklu Afet Durum Bülteni Motoru (PDF & HTML)
+Deprem (AFAD + Kandilli + USGS) + 81 İl MeteoUYARI Hava Özeti
+
 Kullanım: .venv/bin/python rapor_uret.py
 Çıktılar:
   - outputs/Haftalik_Deprem_Bulteni.pdf (Çok sayfalı kurumsal PDF bülteni)
@@ -14,13 +16,15 @@ import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
 from matplotlib.backends.backend_pdf import PdfPages
 
-from proje1_deprem_risk import gutenberg_richter_b_degeri
+from core.models import gutenberg_richter_b_degeri
+from core.weather import fetch_turkiye_hava_durumu
 
 
 def rapor_olustur(
     csv_path: str = "data/temiz_deprem_verisi.csv",
     pdf_path: str = "outputs/Haftalik_Deprem_Bulteni.pdf",
     html_path: str = "outputs/Haftalik_Deprem_Bulteni.html",
+    hava_ekle: bool = True,
 ):
     if not os.path.exists(csv_path):
         raise FileNotFoundError(
@@ -62,6 +66,15 @@ def rapor_olustur(
         .reset_index()
     )
 
+    # 81 İl MeteoUYARI Hava Durumu (isteğe bağlı, hata olursa bülteni bozmaz)
+    df_hava = pd.DataFrame()
+    if hava_ekle:
+        try:
+            df_hava = fetch_turkiye_hava_durumu(gun_index=0)
+        except Exception as e:
+            print(f"Hava durumu bültene eklenemedi (devam ediliyor): {e}")
+            df_hava = pd.DataFrame()
+
     # ---------------- 1. ÇOK SAYFALI KURUMSAL PDF ÜRETİMİ ----------------
     plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial", "Helvetica"]
     with PdfPages(pdf_path) as pdf:
@@ -72,10 +85,10 @@ def rapor_olustur(
 
         # Üst Başlık Bandı
         ax.add_patch(plt.Rectangle((0, 0.85), 1, 0.15, color="#0F172A", transform=ax.transAxes))
-        ax.text(0.04, 0.93, "TÜRKİYE SİSMİK RİSK VE MÜDAHALE ÖNCELİK BÜLTENİ",
-                fontsize=20, weight="bold", color="white", va="center")
-        ax.text(0.04, 0.88, f"Kaynaklar: AFAD + Kandilli Rasathanesi + USGS  |  MTA Diri Faylar + TÜİK HEI + DBSCAN  |  Rapor Tarihi: {tarih_damgasi}",
-                fontsize=10.5, color="#CBD5E1", va="center")
+        ax.text(0.04, 0.93, "TÜRKİYE ÇOKLU AFET (DEPREM & METEOUYARI) DURUM BÜLTENİ",
+                fontsize=18.5, weight="bold", color="white", va="center")
+        ax.text(0.04, 0.88, f"Kaynaklar: AFAD + Kandilli + USGS + Open-Meteo (MeteoUYARI)  |  983 GEM/MTA Fay + TÜİK HEI  |  Rapor Tarihi: {tarih_damgasi}",
+                fontsize=10, color="#CBD5E1", va="center")
 
         # KPI Kutuları
         kpis = [
@@ -159,7 +172,68 @@ def rapor_olustur(
         pdf.savefig(fig)
         plt.close(fig)
 
-        # SAYFA 2-4: ÜRETİLMİŞ YÜKSEK ÇÖZÜNÜRLÜKLÜ HARİTA VE ANALİZ GRAFİKLERİ
+        # SAYFA 2: 81 İL METEOUYARI HAVA DURUMU ÖZETİ (varsa)
+        if not df_hava.empty:
+            fig_h = plt.figure(figsize=(11.69, 8.27), facecolor="white")
+            ax_h = fig_h.add_axes([0, 0, 1, 1])
+            ax_h.axis("off")
+
+            ax_h.add_patch(plt.Rectangle((0, 0.87), 1, 0.13, color="#1E3A8A", transform=ax_h.transAxes))
+            ax_h.text(0.04, 0.945, "81 İL AFAD / MGM METEOUYARI HAVA DURUMU ÖZETİ",
+                      fontsize=17, weight="bold", color="white", va="center")
+            ax_h.text(0.04, 0.895, f"Tarih: {tarih_damgasi[:10]}  |  Eşikler: Yeşil (Normal) · Sarı (Potansiyel) · Turuncu (Tehlikeli) · Kırmızı (Çok Tehlikeli)",
+                      fontsize=10, color="#DBEAFE", va="center")
+
+            kirmizi_n = int((df_hava["uyari_oncelik"] == 3).sum())
+            turuncu_n = int((df_hava["uyari_oncelik"] == 2).sum())
+            sari_n = int((df_hava["uyari_oncelik"] == 1).sum())
+            yesil_n = int((df_hava["uyari_oncelik"] == 0).sum())
+            h_kpis = [
+                ("Kırmızı Uyarı", str(kirmizi_n), "#DC2626"),
+                ("Turuncu Uyarı", str(turuncu_n), "#EA580C"),
+                ("Sarı Uyarı", str(sari_n), "#CA8A04"),
+                ("Yeşil (Normal)", str(yesil_n), "#16A34A"),
+            ]
+            for idx, (lbl, val, col) in enumerate(h_kpis):
+                x0 = 0.04 + idx * 0.235
+                ax_h.add_patch(plt.Rectangle((x0, 0.72), 0.21, 0.11, facecolor="#F8FAFC", edgecolor=col, lw=1.6))
+                ax_h.text(x0 + 0.105, 0.795, val, fontsize=19, weight="bold", color=col, ha="center", va="center")
+                ax_h.text(x0 + 0.105, 0.745, lbl, fontsize=9, color="#334155", ha="center", va="center")
+
+            ax_h.text(0.04, 0.67, "En Yüksek Meteorolojik Riskli İlk 12 İl", fontsize=12, weight="bold", color="#0F172A")
+            top_hava = df_hava.sort_values(
+                ["uyari_oncelik", "hamle_kmh", "yagis_24s_mm"], ascending=[False, False, False]
+            ).head(12)
+            th_rows = []
+            for _, r in top_hava.iterrows():
+                th_rows.append([
+                    str(r["il"]),
+                    str(r["uyari_kodu"]),
+                    str(r["durum"])[:24],
+                    f"{r['sicaklik_c']} °C",
+                    f"{r['hamle_kmh']} km/s",
+                    f"{r['yagis_24s_mm']} mm",
+                    str(r["uyari_sebebi"])[:34],
+                ])
+            tbl_h = ax_h.table(
+                cellText=th_rows,
+                colLabels=["İl", "Uyarı", "Hava Durumu", "Sıcaklık", "Rüzgar Hamle", "24s Yağış", "Uyarı Nedeni"],
+                loc="center",
+                bbox=[0.04, 0.08, 0.92, 0.56],
+            )
+            tbl_h.auto_set_font_size(False)
+            tbl_h.set_fontsize(8.5)
+            for (row_i, col_i), cell in tbl_h.get_celld().items():
+                if row_i == 0:
+                    cell.set_facecolor("#1E3A8A")
+                    cell.set_text_props(color="white", weight="bold")
+                elif row_i % 2 == 0:
+                    cell.set_facecolor("#F8FAFC")
+
+            pdf.savefig(fig_h)
+            plt.close(fig_h)
+
+        # SONRAKİ SAYFALAR: ÜRETİLMİŞ YÜKSEK ÇÖZÜNÜRLÜKLÜ HARİTA VE ANALİZ GRAFİKLERİ
         gorsel_sayfalari = [
             ("outputs/05_turkiye_statik_risk_haritasi.png", "Türkiye Deprem Risk ve MTA Diri Fay Hatları Haritası"),
             ("outputs/09_dbscan_deprem_kumeleri.png", "DBSCAN Deprem Fırtınası Kümeleri Haritası"),
@@ -184,11 +258,30 @@ def rapor_olustur(
 
     il_html = il_ozet.to_html(index=False, classes="data-table", float_format=lambda x: f"{x:.1f}")
 
+    hava_section_html = ""
+    if not df_hava.empty:
+        kirmizi_n = int((df_hava["uyari_oncelik"] == 3).sum())
+        turuncu_n = int((df_hava["uyari_oncelik"] == 2).sum())
+        sari_n = int((df_hava["uyari_oncelik"] == 1).sum())
+        yesil_n = int((df_hava["uyari_oncelik"] == 0).sum())
+        top_hava_html = df_hava.sort_values(
+            ["uyari_oncelik", "hamle_kmh", "yagis_24s_mm"], ascending=[False, False, False]
+        ).head(12)[[
+            "il", "uyari_kodu", "durum", "sicaklik_c", "hamle_kmh", "yagis_24s_mm", "uyari_sebebi"
+        ]].to_html(index=False, classes="data-table", float_format=lambda x: f"{x:.1f}")
+        hava_section_html = f"""
+  <h2>🌦️ 81 İl AFAD / MGM MeteoUYARI Hava Durumu Özeti</h2>
+  <div class="info-box" style="background:#EFF6FF; border-color:#BFDBFE;">
+    <b>Uyarı Dağılımı:</b> 🔴 Kırmızı: <b>{kirmizi_n}</b> | 🟠 Turuncu: <b>{turuncu_n}</b> | 🟡 Sarı: <b>{sari_n}</b> | 🟢 Yeşil: <b>{yesil_n}</b>
+  </div>
+  {top_hava_html}
+"""
+
     html_content = f"""<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<title>Türkiye Deprem Risk Bülteni - {tarih_damgasi}</title>
+<title>Türkiye Çoklu Afet Risk Bülteni - {tarih_damgasi}</title>
 <style>
   body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; padding: 30px; background: #F8FAFC; color: #0F172A; }}
   .container {{ max-width: 1100px; margin: auto; background: white; padding: 32px; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.06); }}
@@ -204,14 +297,14 @@ def rapor_olustur(
   .data-table th {{ background: #1E293B; color: white; padding: 8px 10px; text-align: left; }}
   .data-table td {{ padding: 7px 10px; border-bottom: 1px solid #E2E8F0; }}
   .data-table tr:nth-child(even) {{ background: #F8FAFC; }}
-  .info-box {{ background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 16px; border-radius: 8px; font-size: 14px; }}
+  .info-box {{ background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 12px; }}
 </style>
 </head>
 <body>
 <div class="container">
   <div class="header">
-    <h1>🌋 Türkiye Sismik Risk ve Müdahale Öncelik Bülteni</h1>
-    <p>Kaynaklar: AFAD + Kandilli Rasathanesi + USGS | MTA Diri Faylar & TÜİK Maruziyet Endeksi | Tarih: {tarih_damgasi}</p>
+    <h1>🌋 Türkiye Çoklu Afet (Deprem & MeteoUYARI) Durum Bülteni</h1>
+    <p>Kaynaklar: AFAD + Kandilli Rasathanesi + USGS + Open-Meteo (MeteoUYARI) | MTA Diri Faylar & TÜİK HEI | Tarih: {tarih_damgasi}</p>
   </div>
   <div class="kpi-grid">
     <div class="kpi"><div class="val">{toplam}</div><div class="lbl">Toplam Deprem</div></div>
@@ -228,6 +321,7 @@ def rapor_olustur(
   {top10_html}
   <h2>📍 İl Bazlı Risk ve İnsani Maruziyet Özeti (İlk 10)</h2>
   {il_html}
+  {hava_section_html}
 </div>
 </body>
 </html>"""
