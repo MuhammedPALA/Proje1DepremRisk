@@ -132,14 +132,13 @@ def derinlik_olcekle_kademeli(d_series: pd.Series) -> np.ndarray:
     )
 
 
-@st.cache_data(ttl=600, show_spinner=False)
-def yukle_veya_cek(canli_cek: bool = False):
-    """Mevcut temiz veriyi yükler veya AFAD+Kandilli+USGS üzerinden canlı veri çeker."""
+@st.cache_data(ttl=300, show_spinner="AFAD, Kandilli ve USGS canlı verileri kontrol ediliyor...")
+def canli_deprem_verisi_cek():
+    """Sayfa açıldığında ve her 5 dakikada bir AFAD+Kandilli+USGS'ten otomatik canlı veri çeker."""
     csv_path = "data/temiz_deprem_verisi.csv"
-    if not canli_cek and os.path.exists(csv_path):
-        return pd.read_csv(csv_path)
-
+    guncelleme_zamani = pd.Timestamp.now(tz="Europe/Istanbul").strftime("%d.%m.%Y %H:%M TSİ")
     dfs = []
+    uyarilar = []
     for fn, args in [
         (fetch_afad_recent, {"days": 7, "minmag": 2.0}),
         (fetch_afad_history, {"months": 12, "minmag": 3.0}),
@@ -152,10 +151,12 @@ def yukle_veya_cek(canli_cek: bool = False):
             if not temiz.empty:
                 dfs.append(temiz)
         except Exception as exc:
-            st.warning(f"Veri kaynağı uyarısı ({fn.__name__}): {exc}")
+            uyarilar.append(f"{fn.__name__}: {exc}")
 
     if not dfs:
-        return pd.DataFrame()
+        if os.path.exists(csv_path):
+            return pd.read_csv(csv_path), f"Önbellek CSV ({guncelleme_zamani})", uyarilar
+        return pd.DataFrame(), guncelleme_zamani, uyarilar
 
     birlesik = pd.concat(dfs, ignore_index=True)
     tekil = tekillestir(birlesik)
@@ -164,31 +165,40 @@ def yukle_veya_cek(canli_cek: bool = False):
     df_tr = dbscan_kumele(df_tr, eps_km=30.0, min_samples=5)
 
     os.makedirs("data", exist_ok=True)
-    df_tr.to_csv(csv_path, index=False)
     try:
+        df_tr.to_csv(csv_path, index=False)
         upsert_depremler(df_tr)
     except Exception:
         pass
-    return df_tr
+    return df_tr, guncelleme_zamani, uyarilar
 
 
 # ---------------- SOL PANEL: SADECE VERİ & FİLTRELER ----------------
 st.sidebar.markdown("### ⚙️ Veri & Filtreler")
 
-arsiv_kullan = st.sidebar.toggle("🗄️ SQLite Tarihsel Arşivi Kullan", value=True, help="Açık olduğunda kalıcı data/depremler.db arşivindeki tüm kayıtları yükler.")
+arsiv_kullan = st.sidebar.toggle(
+    "🗄️ SQLite Tarihsel Arşivi Dahil Et",
+    value=True,
+    help="Canlı çekilen verileri kalıcı data/depremler.db geçmişiyle birleştirir.",
+)
 
-if st.sidebar.button("🔄 Canlı Verileri Çek ve Güncelle", use_container_width=True, type="primary"):
-    with st.spinner("AFAD, Kandilli ve USGS verileri canlı çekiliyor..."):
-        st.cache_data.clear()
-        df_ham = yukle_veya_cek(canli_cek=True)
-    st.sidebar.success("Veriler başarıyla güncellendi ve SQLite arşive eklendi!")
+if st.sidebar.button("🔄 Tüm Ekranları Şimdi Yenile", use_container_width=True, type="primary"):
+    st.cache_data.clear()
+    st.rerun()
+
+df_canli, son_guncelleme, kaynak_uyarilari = canli_deprem_verisi_cek()
+if kaynak_uyarilari:
+    with st.sidebar.expander("⚠️ Kaynak Uyarıları", expanded=False):
+        for u in kaynak_uyarilari:
+            st.caption(u)
+
+if arsiv_kullan and os.path.exists("data/depremler.db"):
+    df_arsiv = load_arsiv_depremler()
+    df_ham = df_arsiv if not df_arsiv.empty else df_canli
 else:
-    if arsiv_kullan and os.path.exists("data/depremler.db"):
-        df_ham = load_arsiv_depremler()
-        if df_ham.empty:
-            df_ham = yukle_veya_cek(canli_cek=False)
-    else:
-        df_ham = yukle_veya_cek(canli_cek=False)
+    df_ham = df_canli
+
+st.sidebar.caption(f"🟢 Otomatik Canlı Senkron (5 dk) · Son: **{son_guncelleme}**")
 
 if df_ham.empty:
     st.error("Gösterilecek deprem verisi bulunamadı. Lütfen 'Canlı Verileri Çek' butonuna basın.")
@@ -466,7 +476,7 @@ elif aktif == "hava":
         "renk standartlarına (Yeşil · Sarı · Turuncu · Kırmızı) göre 81 ilin 7 günlük meteorolojik risk haritası."
     )
 
-    @st.cache_data(ttl=900, show_spinner=False)
+    @st.cache_data(ttl=300, show_spinner=False)
     def _hava_yukle_7gun():
         return fetch_turkiye_hava_ham_7gun()
 
@@ -1184,12 +1194,12 @@ elif aktif == "demo":
         "Beğendiğin modülleri tek tıkla ana menüye kalıcı sayfa olarak taşıyabiliriz."
     )
 
-    @st.cache_data(ttl=900, show_spinner=False)
+    @st.cache_data(ttl=300, show_spinner=False)
     def _demo_hava_yukle():
         p, _ = fetch_turkiye_hava_ham_7gun()
         return parse_hava_gun(p, gun_index=0)
 
-    @st.cache_data(ttl=900, show_spinner=False)
+    @st.cache_data(ttl=300, show_spinner=False)
     def _demo_aqi_yukle():
         return fetch_hava_kalitesi_81il()
 
