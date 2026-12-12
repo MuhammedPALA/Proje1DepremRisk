@@ -18,4 +18,11 @@ outputs/deprem_risk_haritasi_canli.html
 outputs/Haftalik_Deprem_Bulteni.pdf
 outputs/Haftalik_Deprem_Bulteni.html
 data/depremler.db
+data/push_tokens.db
 *.tmp
+
+# Mobil uygulama (Expo / React Native)
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/

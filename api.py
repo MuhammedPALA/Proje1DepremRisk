@@ -1,23 +1,29 @@
 """
-Türkiye Çoklu Afet Risk Platformu — Mobil Uygulama & Harici İstemci JSON REST API
+AfetRadar TR — Mobil Uygulama & Harici İstemci JSON REST API (V3.1 + Push)
 
-Flutter, React Native, Swift/Kotlin veya PWA mobil uygulamaların doğrudan tüketebileceği
-hafif, CORS destekli, standart JSON uç noktaları sağlar.
+Flutter, React Native (Expo), Swift/Kotlin veya PWA mobil uygulamaların doğrudan
+tüketebileceği hafif, CORS destekli, standart JSON ve Expo Push uç noktaları sağlar.
 
 Çalıştırma:
     .venv/bin/uvicorn api:app --host 0.0.0.0 --port 8000 --reload
 
 Uç Noktalar:
-    GET /api/health
-    GET /api/depremler?il=Balıkesir&min_mag=2.5&limit=50
-    GET /api/hava?gun=0
-    GET /api/konum-risk?lat=41.0082&lon=28.9784&yaricap_km=50
-    GET /api/uyarilar?min_mag=3.5
+    GET    /api/health
+    GET    /api/depremler?il=Balıkesir&min_mag=2.5&limit=50
+    GET    /api/hava?gun=0
+    GET    /api/konum-risk?lat=41.0082&lon=28.9784&yaricap_km=50
+    GET    /api/uyarilar?min_mag=3.5
+    POST   /api/push/register   {"token": "ExponentPushToken[...]", "iller": [], "min_mag": 3.5, "hava_uyari": true}
+    DELETE /api/push/register?token=...
+    POST   /api/push/test       {"token": "ExponentPushToken[...]"}
 """
 import os
+import json
 import time
 import math
+import sqlite3
 from datetime import datetime, timezone
+import requests
 import pandas as pd
 
 from starlette.applications import Starlette
@@ -32,10 +38,34 @@ from core.weather import fetch_turkiye_hava_durumu
 
 
 CSV_PATH = "data/temiz_deprem_verisi.csv"
+PUSH_DB_PATH = "data/push_tokens.db"
+EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 
 # Basit bellek içi önbellek (mobil istemci yoğunluğunda API limitlerini korur)
 _HAVA_CACHE: dict[int, tuple[float, pd.DataFrame]] = {}
 _HAVA_TTL_SN = 600  # 10 dakika
+
+
+def _init_push_db():
+    os.makedirs(os.path.dirname(PUSH_DB_PATH), exist_ok=True)
+    with sqlite3.connect(PUSH_DB_PATH) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS push_tokens (
+                token TEXT PRIMARY KEY,
+                iller_json TEXT NOT NULL DEFAULT '[]',
+                min_mag REAL NOT NULL DEFAULT 3.5,
+                hava_uyari INTEGER NOT NULL DEFAULT 1,
+                aktif INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS sent_alerts (
+                alert_id TEXT PRIMARY KEY,
+                sent_at TEXT NOT NULL
+            )
+        """)
+        conn.commit()
 
 
 def _clean_records(df: pd.DataFrame) -> list[dict]:
@@ -78,19 +108,25 @@ def _get_hava_df(gun_index: int = 0) -> pd.DataFrame:
 
 
 async def health(request: Request) -> JSONResponse:
+    _init_push_db()
     df = _load_deprem_df()
+    with sqlite3.connect(PUSH_DB_PATH) as conn:
+        token_count = conn.execute("SELECT COUNT(*) FROM push_tokens WHERE aktif = 1").fetchone()[0]
     return JSONResponse({
         "status": "ok",
-        "service": "Turkiye Coklu Afet Risk API",
-        "version": "3.0.0",
+        "service": "AfetRadar TR — Coklu Afet Risk API",
+        "version": "3.1.0",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "archive_records": int(len(df)),
+        "active_push_devices": int(token_count),
         "endpoints": [
             "/api/health",
             "/api/depremler",
             "/api/hava",
             "/api/konum-risk",
             "/api/uyarilar",
+            "/api/push/register",
+            "/api/push/test",
         ],
     })
 
@@ -197,7 +233,7 @@ async def konum_risk(request: Request) -> JSONResponse:
 
 async def uyarilar(request: Request) -> JSONResponse:
     """
-    Mobil uygulama Push Bildirim akışı (FCM / APNs entegrasyonu için):
+    Mobil uygulama Push Bildirim akışı (Expo Push / FCM / APNs):
     - Son 48 saatteki M >= min_mag veya Kritik/TAMP S2+ depremler
     - Bugünün Kırmızı ve Turuncu MeteoUYARI illeri
     """
@@ -218,7 +254,10 @@ async def uyarilar(request: Request) -> JSONResponse:
             kritik_d = kritik_d.sort_values(["_dt", "buyukluk"], ascending=False).head(15)
             for _, r in kritik_d.iterrows():
                 bildirimler.append({
+                    "id": f"eq_{str(r.get('tarih_tr', ''))[:16]}_{r['il']}_{float(r['buyukluk']):.1f}",
                     "tip": "DEPREM",
+                    "il": str(r["il"]),
+                    "buyukluk": float(r["buyukluk"]),
                     "seviye": "KRITIK" if r.get("oncelik") == "Kritik" or float(r["buyukluk"]) >= 4.5 else "YUKSEK",
                     "baslik": f"{r['il']} - {float(r['buyukluk']):.1f} M Deprem",
                     "mesaj": f"{r.get('yer', '')} | Derinlik: {float(r.get('derinlik', 0)):.1f} km | {r.get('tamp_seviye', '')}",
@@ -232,13 +271,16 @@ async def uyarilar(request: Request) -> JSONResponse:
         df_h = _get_hava_df(0)
         if not df_h.empty:
             hava_alarm = df_h[df_h["uyari_oncelik"] >= 2].sort_values("uyari_oncelik", ascending=False).head(20)
+            bugun_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             for _, r in hava_alarm.iterrows():
                 bildirimler.append({
+                    "id": f"wx_{bugun_str}_{r['il']}_{r['uyari_kodu']}",
                     "tip": "METEO_UYARI",
+                    "il": str(r["il"]),
                     "seviye": "KIRMIZI" if int(r["uyari_oncelik"]) == 3 else "TURUNCU",
                     "baslik": f"{r['il']} - {r['uyari_kodu']} MeteoUYARI",
                     "mesaj": f"{r['durum']} | {r['uyari_sebebi']} | Rüzgar: {r['hamle_kmh']} km/s",
-                    "tarih": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                    "tarih": bugun_str,
                     "lat": float(r["enlem"]),
                     "lon": float(r["boylam"]),
                     "kaynak": "AFAD/MGM MeteoUYARI (Open-Meteo)",
@@ -253,19 +295,112 @@ async def uyarilar(request: Request) -> JSONResponse:
     })
 
 
+async def push_register(request: Request) -> JSONResponse:
+    """Mobil cihazın Expo Push Token'ını ve bildirim tercihlerini kaydeder veya siler."""
+    _init_push_db()
+    if request.method == "DELETE":
+        token = request.query_params.get("token", "").strip()
+        if not token:
+            return JSONResponse({"error": "token parametresi gerekli"}, status_code=400)
+        with sqlite3.connect(PUSH_DB_PATH) as conn:
+            conn.execute("UPDATE push_tokens SET aktif = 0 WHERE token = ?", (token,))
+            conn.commit()
+        return JSONResponse({"status": "unregistered", "token": token})
+
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "Geçersiz JSON gövdesi"}, status_code=400)
+
+    token = str(body.get("token", "")).strip()
+    if not token or len(token) < 10:
+        return JSONResponse({"error": "Geçerli bir Expo Push Token gerekli"}, status_code=400)
+
+    iller = body.get("iller", [])
+    if not isinstance(iller, list):
+        iller = []
+    try:
+        min_mag = max(2.0, min(7.0, float(body.get("min_mag", 3.5))))
+    except (TypeError, ValueError):
+        min_mag = 3.5
+    hava_uyari = 1 if body.get("hava_uyari", True) else 0
+    aktif = 1 if body.get("aktif", True) else 0
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    with sqlite3.connect(PUSH_DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT INTO push_tokens (token, iller_json, min_mag, hava_uyari, aktif, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(token) DO UPDATE SET
+                iller_json = excluded.iller_json,
+                min_mag = excluded.min_mag,
+                hava_uyari = excluded.hava_uyari,
+                aktif = excluded.aktif,
+                updated_at = excluded.updated_at
+            """,
+            (token, json.dumps(iller, ensure_ascii=False), min_mag, hava_uyari, aktif, now_iso),
+        )
+        conn.commit()
+
+    return JSONResponse({
+        "status": "registered",
+        "token": token,
+        "iller": iller,
+        "min_mag": min_mag,
+        "hava_uyari": bool(hava_uyari),
+        "aktif": bool(aktif),
+    })
+
+
+async def push_test(request: Request) -> JSONResponse:
+    """Belirtilen Expo Push Token'a anında test bildirimi gönderir."""
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "Geçersiz JSON gövdesi"}, status_code=400)
+
+    token = str(body.get("token", "")).strip()
+    if not token.startswith("ExponentPushToken["):
+        return JSONResponse(
+            {"error": "Gerçek test bildirimi için 'ExponentPushToken[...]' formatında token gerekli"},
+            status_code=400,
+        )
+
+    payload = {
+        "to": token,
+        "sound": "default",
+        "title": "🌋 AfetRadar TR — Test Bildirimi",
+        "body": "Anlık deprem ve MeteoUYARI bildirimleriniz başarıyla aktif edildi!",
+        "data": {"screen": "uyari", "tip": "TEST"},
+    }
+    try:
+        resp = requests.post(
+            EXPO_PUSH_URL,
+            json=payload,
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
+            timeout=15,
+        )
+        return JSONResponse({"status": "sent", "expo_status": resp.status_code, "expo_response": resp.json()})
+    except Exception as e:
+        return JSONResponse({"error": f"Expo Push isteği başarısız: {e}"}, status_code=502)
+
+
 routes = [
-    Route("/api/health", health),
-    Route("/api/depremler", depremler),
-    Route("/api/hava", hava),
-    Route("/api/konum-risk", konum_risk),
-    Route("/api/uyarilar", uyarilar),
+    Route("/api/health", health, methods=["GET"]),
+    Route("/api/depremler", depremler, methods=["GET"]),
+    Route("/api/hava", hava, methods=["GET"]),
+    Route("/api/konum-risk", konum_risk, methods=["GET"]),
+    Route("/api/uyarilar", uyarilar, methods=["GET"]),
+    Route("/api/push/register", push_register, methods=["POST", "DELETE"]),
+    Route("/api/push/test", push_test, methods=["POST"]),
 ]
 
 middleware = [
     Middleware(
         CORSMiddleware,
         allow_origins=["*"],
-        allow_methods=["GET", "OPTIONS"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 ]
@@ -275,4 +410,5 @@ app = Starlette(debug=False, routes=routes, middleware=middleware)
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("api:app", host="0.0.0.0", port=8000, reload=False)
+    port = int(os.environ.get("PORT", "8000"))
+    uvicorn.run("api:app", host="0.0.0.0", port=port, reload=False)

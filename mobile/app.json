@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "AfetRadar TR",
+    "slug": "afetradar-tr",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "afetradartr",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.muhammedpala.afetradartr",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Konumunuza en yakın diri fay hattını ve 50 km çevredeki deprem riskini hesaplamak için konum izni gerekir."
+      }
+    },
+    "android": {
+      "package": "com.muhammedpala.afetradartr",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Konumunuza en yakın diri fay ve deprem risk karnesini hesaplamak için konum izni gerekir."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#B91C1C"
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "http://localhost:8000"
+    }
+  }
+}

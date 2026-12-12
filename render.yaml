@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: afetradar-tr-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile.api
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8000"
