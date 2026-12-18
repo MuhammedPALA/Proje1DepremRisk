@@ -10,7 +10,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { fetchHava, HavaResponse } from '@/api/client';
+import { fetchHava, getApiBaseUrl, HavaResponse } from '@/api/client';
+import { MapViewBox } from '@/components/MapViewBox';
 
 const GUNLER = ['Bugün', 'Yarın', '+2 Gün', '+3 Gün', '+4 Gün', '+5 Gün', '+6 Gün'];
 
@@ -28,6 +29,12 @@ export default function HavaScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
+  const [showMap, setShowMap] = useState(true);
+  const [apiBaseUrl, setApiBaseUrlState] = useState('http://localhost:8000');
+
+  useEffect(() => {
+    getApiBaseUrl().then(setApiBaseUrlState);
+  }, []);
 
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -88,13 +95,23 @@ export default function HavaScreen() {
           </View>
         )}
 
-        <TextInput
-          style={styles.search}
-          placeholder="81 il içinde ara..."
-          placeholderTextColor="#94A3B8"
-          value={search}
-          onChangeText={setSearch}
-        />
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <TextInput
+            style={[styles.search, { flex: 1 }]}
+            placeholder="81 il içinde ara..."
+            placeholderTextColor="#94A3B8"
+            value={search}
+            onChangeText={setSearch}
+          />
+          <TouchableOpacity
+            style={[styles.dayBtn, showMap && { backgroundColor: '#0F172A' }]}
+            onPress={() => setShowMap((v) => !v)}
+          >
+            <Text style={[styles.dayText, showMap && { color: '#FFFFFF' }]}>
+              {showMap ? '🗺️ Gizle' : '🗺️ Harita'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {error ? (
@@ -112,6 +129,15 @@ export default function HavaScreen() {
           keyExtractor={(item) => item.il}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} />
+          }
+          ListHeaderComponent={
+            showMap ? (
+              <MapViewBox
+                uri={`${apiBaseUrl}/api/harita/hava?gun=${gun}`}
+                height={340}
+                title="81 İl AFAD / MGM MeteoUYARI Haritası"
+              />
+            ) : undefined
           }
           contentContainerStyle={{ padding: 12, paddingBottom: 30 }}
           renderItem={({ item }) => {

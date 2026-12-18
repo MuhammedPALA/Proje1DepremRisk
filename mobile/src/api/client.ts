@@ -2,8 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 
 const API_URL_STORAGE_KEY = 'afetradar_api_url';
-const DEFAULT_API_URL: string =
-  (Constants.expoConfig?.extra?.apiUrl as string) || 'http://localhost:8000';
+
+function detectDefaultApiUrl(): string {
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    const host = hostUri.split(':')[0];
+    if (host && host !== 'localhost' && host !== '127.0.0.1') {
+      return `http://${host}:8000`;
+    }
+  }
+  return (Constants.expoConfig?.extra?.apiUrl as string) || 'http://localhost:8000';
+}
+
+const DEFAULT_API_URL: string = detectDefaultApiUrl();
 
 export interface DepremKayit {
   tarih_tr: string;

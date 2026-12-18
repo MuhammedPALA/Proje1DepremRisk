@@ -30,11 +30,12 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
+from core.maps import interaktif_harita_olustur
 from core.models import konum_risk_karnesi, deprem_senaryo_simulasyonu
-from core.weather import fetch_turkiye_hava_durumu
+from core.weather import fetch_turkiye_hava_durumu, hava_durumu_haritasi_olustur
 
 
 CSV_PATH = "data/temiz_deprem_verisi.csv"
@@ -386,12 +387,59 @@ async def push_test(request: Request) -> JSONResponse:
         return JSONResponse({"error": f"Expo Push isteği başarısız: {e}"}, status_code=502)
 
 
+async def harita_deprem(request: Request) -> HTMLResponse:
+    """Mobil uygulama & Web önizleme için interaktif Esri + 983 GEM/MTA Diri Fay Folium haritası."""
+    df = _load_deprem_df()
+    if df.empty:
+        return HTMLResponse("<html><body style='font-family:sans-serif;padding:24px;'>Deprem verisi bulunamadı.</body></html>")
+
+    il = request.query_params.get("il", "").strip()
+    try:
+        min_mag = float(request.query_params.get("min_mag", "0.0"))
+    except ValueError:
+        min_mag = 0.0
+
+    res = df.copy()
+    if il:
+        res = res[res["il"].astype(str).str.lower() == il.lower()]
+    if min_mag > 0 and "buyukluk" in res.columns:
+        res = res[res["buyukluk"] >= min_mag]
+
+    if res.empty:
+        return HTMLResponse("<html><body style='font-family:sans-serif;padding:24px;'>Seçili filtreye uygun deprem bulunamadı.</body></html>")
+
+    harita = interaktif_harita_olustur(res, dosya_adi=None, sessiz=True)
+    if harita is None:
+        return HTMLResponse("<html><body style='font-family:sans-serif;padding:24px;'>Harita oluşturulamadı.</body></html>")
+    return HTMLResponse(harita.get_root().render())
+
+
+async def harita_hava(request: Request) -> HTMLResponse:
+    """Mobil uygulama & Web önizleme için 81 İl AFAD/MGM MeteoUYARI 4 renkli Folium haritası."""
+    try:
+        gun = max(0, min(6, int(request.query_params.get("gun", "0"))))
+    except ValueError:
+        gun = 0
+
+    try:
+        df_h = _get_hava_df(gun)
+    except Exception as e:
+        return HTMLResponse(f"<html><body style='font-family:sans-serif;padding:24px;'>Hava verisi alınamadı: {e}</body></html>")
+
+    harita = hava_durumu_haritasi_olustur(df_h)
+    if harita is None:
+        return HTMLResponse("<html><body style='font-family:sans-serif;padding:24px;'>Hava haritası oluşturulamadı.</body></html>")
+    return HTMLResponse(harita.get_root().render())
+
+
 routes = [
     Route("/api/health", health, methods=["GET"]),
     Route("/api/depremler", depremler, methods=["GET"]),
     Route("/api/hava", hava, methods=["GET"]),
     Route("/api/konum-risk", konum_risk, methods=["GET"]),
     Route("/api/uyarilar", uyarilar, methods=["GET"]),
+    Route("/api/harita/deprem", harita_deprem, methods=["GET"]),
+    Route("/api/harita/hava", harita_hava, methods=["GET"]),
     Route("/api/push/register", push_register, methods=["POST", "DELETE"]),
     Route("/api/push/test", push_test, methods=["POST"]),
 ]

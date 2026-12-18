@@ -25,7 +25,7 @@ export default function TabLayout() {
           title: 'Depremler',
           headerTitle: '🌋 AfetRadar TR — Depremler',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="pulse" size={size} color={color} />
+            <Ionicons name="pulse" size={size} color={typeof color === 'string' ? color : '#64748B'} />
           ),
         }}
       />
@@ -35,7 +35,7 @@ export default function TabLayout() {
           title: 'Hava',
           headerTitle: '🌦️ 81 İl MeteoUYARI',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cloudy" size={size} color={color} />
+            <Ionicons name="cloudy" size={size} color={typeof color === 'string' ? color : '#64748B'} />
           ),
         }}
       />
@@ -45,7 +45,7 @@ export default function TabLayout() {
           title: 'Konumum',
           headerTitle: '📍 GPS Risk Karnesi',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="locate" size={size} color={color} />
+            <Ionicons name="locate" size={size} color={typeof color === 'string' ? color : '#64748B'} />
           ),
         }}
       />
@@ -55,7 +55,7 @@ export default function TabLayout() {
           title: 'Uyarılar',
           headerTitle: '🚨 Acil Uyarı Akışı',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="warning" size={size} color={color} />
+            <Ionicons name="warning" size={size} color={typeof color === 'string' ? color : '#64748B'} />
           ),
         }}
       />
@@ -65,7 +65,7 @@ export default function TabLayout() {
           title: 'Ayarlar',
           headerTitle: '⚙️ Bildirim & Sunucu',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings" size={size} color={color} />
+            <Ionicons name="settings" size={size} color={typeof color === 'string' ? color : '#64748B'} />
           ),
         }}
       />

@@ -9,7 +9,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { DepremKayit, fetchDepremler } from '@/api/client';
+import { DepremKayit, fetchDepremler, getApiBaseUrl } from '@/api/client';
+import { MapViewBox } from '@/components/MapViewBox';
 
 const MAG_FILTERS = [0, 2.5, 3.0, 3.5, 4.0];
 
@@ -28,6 +29,12 @@ export default function DepremlerScreen() {
   const [error, setError] = useState('');
   const [ilQuery, setIlQuery] = useState('');
   const [minMag, setMinMag] = useState(0);
+  const [showMap, setShowMap] = useState(true);
+  const [apiBaseUrl, setApiBaseUrlState] = useState('http://localhost:8000');
+
+  useEffect(() => {
+    getApiBaseUrl().then(setApiBaseUrlState);
+  }, []);
 
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -79,6 +86,14 @@ export default function DepremlerScreen() {
               </Text>
             </TouchableOpacity>
           ))}
+          <TouchableOpacity
+            style={[styles.chip, showMap && { backgroundColor: '#0F172A' }]}
+            onPress={() => setShowMap((v) => !v)}
+          >
+            <Text style={[styles.chipText, showMap && { color: '#FFFFFF' }]}>
+              {showMap ? '🗺️ Haritayı Gizle' : '🗺️ Haritayı Göster'}
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -106,6 +121,15 @@ export default function DepremlerScreen() {
           keyExtractor={(item, idx) => `${item.tarih_tr}_${item.il}_${idx}`}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} />
+          }
+          ListHeaderComponent={
+            showMap ? (
+              <MapViewBox
+                uri={`${apiBaseUrl}/api/harita/deprem?min_mag=${minMag}`}
+                height={340}
+                title="Türkiye Deprem & 983 GEM/MTA Diri Fay Haritası"
+              />
+            ) : undefined
           }
           contentContainerStyle={{ padding: 12, paddingBottom: 30 }}
           renderItem={({ item }) => (
