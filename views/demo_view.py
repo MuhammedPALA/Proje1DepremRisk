@@ -11,6 +11,7 @@ from core.hazards import (
     yangin_hava_riski_hesapla,
     il_koroplet_haritasi,
     fetch_acil_altyapi_overpass,
+    fetch_nasa_firms_turkiye,
 )
 
 
@@ -25,14 +26,19 @@ def _demo_aqi_yukle():
     return fetch_hava_kalitesi_81il()
 
 
-def render_demo_view():
-    st.subheader("🧪 AFAD Genel Kontrol Planı — Çoklu Afet Demo Laboratuvarı")
-    st.info("Yeni afet modüllerini canlı test alanı. Beğendiğin modülleri ana menüye ve mobil uygulamaya kalıcı olarak taşıyabiliriz.")
+@st.cache_data(ttl=600, show_spinner=False)
+def _firms_yukle():
+    return fetch_nasa_firms_turkiye()
 
-    t_aqi, t_heyelan, t_yangin, t_altyapi = st.tabs([
-        "💨 Hava Kalitesi & Çöl Tozu",
+
+def render_demo_view():
+    st.subheader("🔥 AFAD Çoklu Afet Merkezi — Yangın (NASA FIRMS), Sel, Hava Kalitesi & Altyapı")
+    st.caption("NASA FIRMS (VIIRS/MODIS) 24 saatlik uydu termal anomalileri, Open-Meteo sel/heyelan/yangın riski ve Avrupa Hava Kalitesi tek merkezde.")
+
+    t_yangin, t_heyelan, t_aqi, t_altyapi = st.tabs([
+        "🔥 Canlı Uydu Yangınları (NASA FIRMS) & Risk",
         "⛰️ Sel & Heyelan Riski",
-        "🔥 Yangın Hava Riski",
+        "💨 Hava Kalitesi & Çöl Tozu",
         "🏕️ Acil Toplanma & Altyapı",
     ])
 
@@ -73,22 +79,47 @@ def render_demo_view():
             st.dataframe(df_hey.head(20), use_container_width=True, height=290, hide_index=True)
 
     with t_yangin:
-        st.markdown("#### 🔥 81 İl Orman Yangını Hava Risk İndeksi")
-        with st.spinner("Yangın hava riski hesaplanıyor..."):
+        st.markdown("#### 🔥 NASA FIRMS Canlı Uydu Termal Noktaları (Son 24 Saat) & 81 İl Yangın Hava Riski")
+        with st.spinner("NASA FIRMS uydu noktaları ve 81 il yangın hava riski yükleniyor..."):
             try:
                 df_yan = yangin_hava_riski_hesapla(_demo_hava_yukle())
             except Exception as exc:
                 st.error(f"Yangın riski hatası: {exc}")
                 df_yan = pd.DataFrame()
+            try:
+                df_firms = _firms_yukle()
+            except Exception:
+                df_firms = pd.DataFrame()
+
+        y1, y2, y3, y4 = st.columns(4)
+        y1.metric("🛰️ Uydu Termal Nokta (24s)", f"{len(df_firms)}", "NASA VIIRS + MODIS")
+        y2.metric("Maks. Yangın Riski", f"{df_yan['yangin_skoru'].max():.1f}/100" if not df_yan.empty else "-", df_yan.iloc[0]["il"] if not df_yan.empty else "")
+        y3.metric("Yüksek/Ekstrem İl", f"{int((df_yan['yangin_skoru'] >= 45).sum())} İl" if not df_yan.empty else "-")
+        y4.metric("Maks. Isı Gücü (FRP)", f"{df_firms['frp_mw'].max():.1f} MW" if not df_firms.empty else "0 MW")
+
         if not df_yan.empty:
-            y1, y2, y3 = st.columns(3)
-            y1.metric("Maks. Yangın Riski", f"{df_yan['yangin_skoru'].max():.1f}/100", df_yan.iloc[0]["il"])
-            y2.metric("Yüksek/Ekstrem İl", f"{int((df_yan['yangin_skoru'] >= 45).sum())} İl")
-            y3.metric("En Düşük Nem", f"%{int(df_yan['nem_pct'].min())}")
             m_yan = il_koroplet_haritasi(df_yan, "yangin_skoru", "yangin_sinifi", "Yangın Riski", lambda r: f"Skor: {r['yangin_skoru']}/100 | Maks: {r['max_c']}°C | Nem: %{r['nem_pct']}")
+            if m_yan and not df_firms.empty:
+                fg_firms = folium.FeatureGroup(name="🛰️ NASA FIRMS Canlı Termal Noktalar (24s)", show=True)
+                for _, fr in df_firms.head(200).iterrows():
+                    frp = float(fr["frp_mw"])
+                    folium.CircleMarker(
+                        location=[float(fr["enlem"]), float(fr["boylam"])],
+                        radius=max(4, min(12, 4 + frp / 12.0)),
+                        color="#7F1D1D", weight=1, fill=True, fill_color="#FF3D00", fill_opacity=0.88,
+                        tooltip=f"🔥 {fr['il']} | FRP: {frp} MW | {fr['uydu']} ({fr['tarih']} {fr['saat_utc']} UTC)",
+                    ).add_to(fg_firms)
+                fg_firms.add_to(m_yan)
+                folium.LayerControl(collapsed=True).add_to(m_yan)
             if m_yan:
-                st_folium(m_yan, use_container_width=True, height=440, returned_objects=[])
-            st.dataframe(df_yan.head(20), use_container_width=True, height=290, hide_index=True)
+                st_folium(m_yan, use_container_width=True, height=450, returned_objects=[])
+            if not df_firms.empty:
+                st.markdown("##### 🛰️ Tespit Edilen Uydu Termal Noktaları (En Yüksek Isı Gücü)")
+                st.dataframe(df_firms.head(30), use_container_width=True, height=230, hide_index=True)
+            else:
+                st.info("Son 24 saatte Türkiye sınırları içinde NASA FIRMS (VIIRS/MODIS) termal anomalisi tespit edilmedi.")
+            st.markdown("##### 🌡️ 81 İl Yangın Hava Riski Tablosu")
+            st.dataframe(df_yan.head(20), use_container_width=True, height=260, hide_index=True)
 
     with t_altyapi:
         st.markdown("#### 🏕️ Acil Toplanma Alanları, Hastaneler ve İtfaiye (OpenStreetMap)")

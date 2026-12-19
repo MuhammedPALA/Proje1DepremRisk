@@ -5,7 +5,7 @@ import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
 
-from core.models import sismik_anomali_hesapla, omori_artci_analizi
+from core.models import sismik_anomali_hesapla, omori_artci_analizi, reasenberg_jones_artci_olasiligi
 
 
 def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_err, n_b, b7_val, b7_err, n_b7):
@@ -131,3 +131,34 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
         st.plotly_chart(fig_omori, use_container_width=True)
     else:
         st.info("Omori-Utsu modeli için filtrelerde M ≥ 4.2 büyüklüğünde en az bir ana şok bulunmalıdır.")
+
+    st.divider()
+    st.markdown("### 🤖 Artçı Deprem Olasılık Tahmini (Reasenberg-Jones / USGS Modeli)")
+    st.caption(
+        "Ana şok büyüklüğü ve kataloğun güncel $b$-değeri kullanılarak önümüzdeki **24 saat**, **7 gün** ve **30 gün** "
+        "içinde en az bir artçı deprem oluşma Poisson olasılığı ($P = 1 - e^{-N}$) hesaplanır."
+    )
+    varsayilan_m = round(float(df_ham["buyukluk"].max()), 1) if not df_ham.empty else 5.0
+    varsayilan_m = float(np.clip(varsayilan_m, 4.0, 7.8))
+    varsayilan_b = float(b_val) if b_val is not None else 1.0
+
+    rj1, rj2, rj3 = st.columns(3)
+    rj_m = rj1.slider("Ana Şok Büyüklüğü (M)", 4.0, 7.8, varsayilan_m, 0.1)
+    rj_gecen = rj2.slider("Ana Şoktan Geçen Süre (Gün)", 0.0, 14.0, 0.0, 0.5)
+    rj_b = rj3.slider("Bölgesel b-Değeri (Katalogdan)", 0.6, 1.4, round(varsayilan_b, 2), 0.05)
+
+    df_rj = reasenberg_jones_artci_olasiligi(m_ana=rj_m, b_degeri=rj_b, gecen_gun=rj_gecen)
+    r_m4 = df_rj[df_rj["m_val"] == 4.0].iloc[0]
+    r_m5 = df_rj[df_rj["m_val"] == 5.0].iloc[0]
+    rk1, rk2, rk3 = st.columns(3)
+    rk1.metric("24 Saat İçinde M ≥ 4.0", f"%{r_m4['24 Saat Olasılık (%)']}", f"Beklenen: {r_m4['24 Saat Beklenen Sayı']} adet")
+    rk2.metric("7 Gün İçinde M ≥ 4.0", f"%{r_m4['7 Gün Olasılık (%)']}", f"Beklenen: {r_m4['7 Gün Beklenen Sayı']} adet")
+    rk3.metric("7 Gün İçinde M ≥ 5.0", f"%{r_m5['7 Gün Olasılık (%)']}", f"Beklenen: {r_m5['7 Gün Beklenen Sayı']} adet")
+
+    fig_rj = go.Figure()
+    fig_rj.add_trace(go.Bar(name="24 Saat (%)", x=df_rj["Hedef Büyüklük"], y=df_rj["24 Saat Olasılık (%)"], marker_color="#DC2626"))
+    fig_rj.add_trace(go.Bar(name="7 Gün (%)", x=df_rj["Hedef Büyüklük"], y=df_rj["7 Gün Olasılık (%)"], marker_color="#EA580C"))
+    fig_rj.add_trace(go.Bar(name="30 Gün (%)", x=df_rj["Hedef Büyüklük"], y=df_rj["30 Gün Olasılık (%)"], marker_color="#2563EB"))
+    fig_rj.update_layout(barmode="group", yaxis_title="En Az 1 Artçı Olasılığı (%)", yaxis_range=[0, 105], height=330)
+    st.plotly_chart(fig_rj, use_container_width=True)
+    st.dataframe(df_rj.drop(columns=["m_val"]), use_container_width=True, hide_index=True)

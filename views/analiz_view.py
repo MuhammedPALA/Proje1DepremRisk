@@ -5,6 +5,13 @@ import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
 
+from core.fetcher import fetch_usgs_tarihsel_5yil
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def _cached_5yil_katalog() -> pd.DataFrame:
+    return fetch_usgs_tarihsel_5yil(yil_sayisi=5, minmag=4.0)
+
 
 def derinlik_olcekle_kademeli(d_series: pd.Series) -> np.ndarray:
     d = np.maximum(0.0, pd.to_numeric(d_series, errors="coerce").fillna(0.0).values)
@@ -128,3 +135,55 @@ def render_analiz_view(df_filtre: pd.DataFrame):
             st.plotly_chart(fig_cmp, use_container_width=True)
     else:
         st.info("İl karşılaştırması için filtrelerde en az 2 farklı il bulunmalıdır.")
+
+    st.divider()
+    st.subheader("📈 5 Yıllık Tarihsel Deprem Kataloğu (M ≥ 4.0) & Uzun Dönem Kıyaslama")
+    st.caption("USGS 5 yıllık M ≥ 4.0 Türkiye kataloğu çekilerek bugünkü aktivite uzun dönem tarihsel ortalamayla kıyaslanır (24 saat önbellekli).")
+
+    if st.checkbox("📚 5 Yıllık Tarihsel Kataloğu Yükle ve Kıyasla (USGS M ≥ 4.0)", value=True):
+        try:
+            with st.spinner("USGS 5 yıllık M ≥ 4.0 Türkiye kataloğu yükleniyor..."):
+                df_5y = _cached_5yil_katalog()
+        except Exception as e:
+            st.warning(f"5 yıllık tarihsel katalog alınamadı: {e}")
+            df_5y = pd.DataFrame()
+
+        if not df_5y.empty:
+            df_5y["yil"] = df_5y["yil"].astype(int)
+            yillik = df_5y.groupby("yil").agg(Sayi=("buyukluk", "count"), Maks_M=("buyukluk", "max")).reset_index()
+            en_aktif_5y = df_5y["il"].value_counts()
+
+            t1, t2, t3, t4 = st.columns(4)
+            t1.metric("5 Yıllık M ≥ 4.0 Toplam", f"{len(df_5y)}")
+            t2.metric("Yıllık Ortalama", f"{len(df_5y) / max(1, yillik['yil'].nunique()):.1f}")
+            t3.metric("5 Yıllık Maks. Büyüklük", f"{df_5y['buyukluk'].max():.1f} M")
+            t4.metric("En Aktif İl (5 Yıl)", str(en_aktif_5y.index[0]), f"{int(en_aktif_5y.iloc[0])} deprem")
+
+            hc1, hc2 = st.columns(2)
+            with hc1:
+                fig_yil = px.bar(
+                    yillik, x="yil", y="Sayi", text="Sayi",
+                    title="Yıllara Göre Türkiye M ≥ 4.0 Deprem Sayısı",
+                    color="Maks_M", color_continuous_scale="YlOrRd",
+                    labels={"yil": "Yıl", "Sayi": "Deprem Sayısı", "Maks_M": "Maks. M"},
+                )
+                fig_yil.update_traces(textposition="outside")
+                fig_yil.update_layout(height=380, xaxis=dict(dtick=1))
+                st.plotly_chart(fig_yil, use_container_width=True)
+
+            with hc2:
+                il_5y = df_5y.groupby("il").size().rename("5 Yıllık M≥4")
+                il_12ay = df_filtre[df_filtre["buyukluk"] >= 4.0].groupby("il").size().rename("Son 12 Ay M≥4")
+                kiyas = pd.concat([il_5y, il_12ay], axis=1).fillna(0).astype(int)
+                kiyas["Yıllık Ort. (5Y)"] = (kiyas["5 Yıllık M≥4"] / 5.0).round(1)
+                kiyas = kiyas.sort_values("5 Yıllık M≥4", ascending=False).head(12).reset_index()
+                fig_kiyas = go.Figure()
+                fig_kiyas.add_trace(go.Bar(name="5 Yıllık Yıllık Ort.", x=kiyas["il"], y=kiyas["Yıllık Ort. (5Y)"], marker_color="#64748B"))
+                fig_kiyas.add_trace(go.Bar(name="Son 12 Ay (M≥4)", x=kiyas["il"], y=kiyas["Son 12 Ay M≥4"], marker_color="#DC2626"))
+                fig_kiyas.update_layout(
+                    barmode="group", title="İl Bazlı Uzun Dönem (5Y Ort.) vs Son 12 Ay (M ≥ 4.0)",
+                    yaxis_title="Deprem Sayısı", height=380,
+                )
+                st.plotly_chart(fig_kiyas, use_container_width=True)
+
+            st.dataframe(kiyas.rename(columns={"il": "İl"}), use_container_width=True, hide_index=True)

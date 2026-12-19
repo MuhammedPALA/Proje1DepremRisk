@@ -326,3 +326,41 @@ def omori_artci_analizi(df: pd.DataFrame, ana_sok: pd.Series, yaricap_km: float 
         "c": c_val,
         "artcilar_df": artcilar.sort_values("gecen_gun"),
     }
+
+
+def reasenberg_jones_artci_olasiligi(
+    m_ana: float,
+    b_degeri: float = 1.0,
+    p_degeri: float = 1.08,
+    c_gun: float = 0.05,
+    a_degeri: float = -1.67,
+    gecen_gun: float = 0.0,
+    hedef_buyuklukler=(3.0, 4.0, 5.0, 6.0),
+) -> pd.DataFrame:
+    """
+    Reasenberg & Jones (1989) — USGS standart artçı deprem olasılık modeli.
+    Belirli bir ana şok büyüklüğü (m_ana) sonrasında önümüzdeki 24 saat, 7 gün ve 30 gün içinde
+    en az 1 adet M >= M_hedef artçı oluşma Poisson olasılığını (%) ve beklenen sayıyı hesaplar.
+    """
+    t0 = max(0.0, float(gecen_gun))
+    b = max(0.5, min(1.6, float(b_degeri)))
+    p = max(0.6, min(1.8, float(p_degeri)))
+    c = max(0.005, float(c_gun))
+
+    def _integral_t(t_start: float, t_end: float) -> float:
+        if abs(p - 1.0) < 1e-4:
+            return math.log((t_end + c) / (t_start + c))
+        return (((t_end + c) ** (1.0 - p)) - ((t_start + c) ** (1.0 - p))) / (1.0 - p)
+
+    pencereler = [("24 Saat", 1.0), ("7 Gün", 7.0), ("30 Gün", 30.0)]
+    rows = []
+    for m_h in hedef_buyuklukler:
+        rate_scale = 10.0 ** (a_degeri + b * (float(m_ana) - float(m_h)))
+        row = {"Hedef Büyüklük": f"M ≥ {float(m_h):.1f}", "m_val": float(m_h)}
+        for lbl, dt in pencereler:
+            beklenen = max(0.0, rate_scale * _integral_t(t0, t0 + dt))
+            olasilik_pct = (1.0 - math.exp(-beklenen)) * 100.0
+            row[f"{lbl} Olasılık (%)"] = round(min(99.9, olasilik_pct), 1)
+            row[f"{lbl} Beklenen Sayı"] = round(beklenen, 2)
+        rows.append(row)
+    return pd.DataFrame(rows)

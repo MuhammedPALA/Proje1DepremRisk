@@ -105,6 +105,17 @@ def fetch_usgs_history(months=12, minmag=3.0):
     return df
 
 
+def fetch_usgs_tarihsel_5yil(yil_sayisi: int = 5, minmag: float = 4.0) -> pd.DataFrame:
+    """USGS FDSN üzerinden son N yılın (varsayılan 5 yıl) M >= 4.0 Türkiye tarihsel kataloğunu çeker."""
+    ham = fetch_usgs_history(months=int(yil_sayisi) * 12, minmag=float(minmag))
+    temiz = clean_df(ham)
+    if temiz.empty:
+        return temiz
+    tr = temiz[temiz["il"] != "Bilinmiyor / Yurt Dışı"].copy()
+    tr["yil"] = pd.to_datetime(tr["tarih_tr"], errors="coerce").dt.year
+    return tr.dropna(subset=["yil"]).copy()
+
+
 def fetch_kandilli(minmag=2.0):
     url = "http://www.koeri.boun.edu.tr/scripts/lst0.asp"
     try:

@@ -6,9 +6,65 @@ import plotly.graph_objects as go
 from streamlit_folium import st_folium
 
 from core.maps import interaktif_harita_olustur
+from core.models import sismik_anomali_hesapla
+from core.weather import fetch_turkiye_hava_durumu
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def _cached_hava_ozet() -> dict:
+    try:
+        df_h = fetch_turkiye_hava_durumu(gun_index=0)
+        if df_h is None or df_h.empty:
+            return {}
+        return {
+            "kirmizi": int((df_h["uyari_oncelik"] == 3).sum()),
+            "turuncu": int((df_h["uyari_oncelik"] == 2).sum()),
+            "sari": int((df_h["uyari_oncelik"] == 1).sum()),
+            "en_riskli": str(df_h.iloc[0]["il"]),
+            "sebep": str(df_h.iloc[0]["uyari_sebebi"]),
+        }
+    except Exception:
+        return {}
+
+
+def _render_gunluk_brifing(df_filtre: pd.DataFrame):
+    if df_filtre.empty:
+        return
+    son_row = df_filtre.sort_values("tarih_tr", ascending=False).iloc[0]
+    en_buyuk = df_filtre.sort_values(["buyukluk", "oncelik_skoru"], ascending=False).iloc[0]
+    anom = sismik_anomali_hesapla(df_filtre)
+    anom_str = (
+        f"**{anom.iloc[0]['İl']}** ({anom.iloc[0]['Anomali_Kati']}x artış, son 7g: {int(anom.iloc[0]['Son_7_Gun'])})"
+        if not anom.empty and float(anom.iloc[0]["Anomali_Kati"]) >= 1.5
+        else "Olağan dışı sıçrama yok"
+    )
+    hava_ozet = _cached_hava_ozet()
+    if hava_ozet:
+        hava_str = f"🔴 {hava_ozet['kirmizi']} Kırmızı · 🟠 {hava_ozet['turuncu']} Turuncu · 🟡 {hava_ozet['sari']} Sarı *(Öne çıkan: {hava_ozet['en_riskli']})*"
+    else:
+        hava_str = "Hava Durumu sekmesinden canlı izlenebilir"
+
+    with st.container(border=True):
+        st.markdown("#### 🧭 Günlük Çoklu Afet Yönetici Brifingi")
+        b1, b2, b3 = st.columns(3)
+        b1.markdown(
+            f"**⚡ Son & En Büyük Deprem**  \n"
+            f"Son: **{son_row['il']}** — `{son_row['buyukluk']:.1f} M` ({str(son_row['tarih_tr'])[:16]})  \n"
+            f"Pik: **{en_buyuk['il']}** — `{en_buyuk['buyukluk']:.1f} M` (Fay: {en_buyuk.get('fay_mesafesi_km', 0):.1f} km)"
+        )
+        b2.markdown(
+            f"**📈 Sismik Anomali & Fay Odak**  \n"
+            f"En yüksek artış: {anom_str}  \n"
+            f"Faya ≤10 km kayıt: **{int((df_filtre['fay_mesafesi_km'] <= 10).sum())}**"
+        )
+        b3.markdown(
+            f"**🌦️ Bugünün MeteoUYARI Durumu**  \n"
+            f"{hava_str}"
+        )
 
 
 def render_deprem_view(df_filtre: pd.DataFrame):
+    _render_gunluk_brifing(df_filtre)
     st.subheader("🗺️ İnteraktif Deprem Risk ve Diri Fay Haritası")
     st.caption("Sağ üstteki katman simgesinden GEM/MTA Diri Fay Hatlarını, DBSCAN Kümelerini ve Isı Haritasını açıp kapatabilirsiniz.")
 

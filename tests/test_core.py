@@ -19,6 +19,7 @@ from proje1_deprem_risk import (
     sismik_anomali_hesapla,
     omori_artci_analizi,
 )
+from core.models import reasenberg_jones_artci_olasiligi
 from core.weather import meteo_uyari_hesapla
 from db_engine import upsert_depremler, load_arsiv_depremler
 
@@ -104,6 +105,14 @@ class TestDepremRiskMotoru(unittest.TestCase):
         self.assertEqual(meteo_uyari_hesapla(30, 20, 0, 10, 20)[0], "Sarı")
         self.assertEqual(meteo_uyari_hesapla(10, 82, 0, 5, 12)[0], "Turuncu")
         self.assertEqual(meteo_uyari_hesapla(120, 40, 0, 8, 15)[0], "Kırmızı")
+
+    def test_reasenberg_jones_artci_olasiligi(self):
+        df = reasenberg_jones_artci_olasiligi(m_ana=6.5, b_degeri=1.0)
+        self.assertEqual(len(df), 4)
+        p_m4 = float(df[df["m_val"] == 4.0]["7 Gün Olasılık (%)"].iloc[0])
+        p_m6 = float(df[df["m_val"] == 6.0]["7 Gün Olasılık (%)"].iloc[0])
+        self.assertGreater(p_m4, p_m6)
+        self.assertGreater(p_m4, 90.0)
 
 
 if __name__ == "__main__":

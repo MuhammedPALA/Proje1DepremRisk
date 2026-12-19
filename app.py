@@ -215,15 +215,15 @@ if secili_il != "Tümü":
 
 # ---------------- ANA BAŞLIK & MOBİL UYUMLU ÜST MENÜ ----------------
 st.markdown('<div class="main-header">🌋 Türkiye Çoklu Afet ve Deprem Risk Paneli</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">AFAD + Kandilli + USGS | 983 GEM/MTA Diri Fay | TAMP/MMI, HEI, 7G MeteoUYARI & Afet Demo</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">AFAD + Kandilli + USGS + NASA FIRMS | 983 GEM/MTA Diri Fay | TAMP/MMI, 7G MeteoUYARI & Çoklu Afet</div>', unsafe_allow_html=True)
 
 SAYFALAR = [
     ("harita", "🗺️ Deprem"),
     ("hava", "🌦️ Hava"),
+    ("demo", "🔥 Çoklu Afet"),
     ("analiz", "📊 Analiz"),
     ("sismik", "🧮 Modeller"),
     ("konum", "📍 Konum"),
-    ("demo", "🧪 Demo"),
     ("tablo", "📋 Rapor"),
 ]
 if "aktif_sayfa" not in st.session_state:

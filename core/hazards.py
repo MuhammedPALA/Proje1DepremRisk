@@ -5,6 +5,7 @@ Proje 1 - AFAD Çoklu Afet Kontrol Planı (Demo Modülü)
 3. Orman Yangını Hava Risk İndeksi (Sıcaklık, Nem, Rüzgar Hamlesi & Yağış)
 4. Acil Toplanma Alanları & Kritik Altyapı (OpenStreetMap Overpass Canlı Sorgu)
 """
+import io
 import math
 import requests
 import pandas as pd
@@ -17,7 +18,7 @@ try:
 except ImportError:
     FOLIUM_VAR = False
 
-from core.geo import GEO_DATA, GEO_NAME_MAP
+from core.geo import GEO_DATA, GEO_NAME_MAP, koordinattan_il_bul
 from core.weather import il_merkezleri_getir
 
 # AFAD Türkiye Heyelan Yoğunluk Haritası referanslı il bazlı duyarlılık katsayıları (1.0 - 2.5)
@@ -220,3 +221,52 @@ def fetch_acil_altyapi_overpass(lat: float, lon: float, yaricap_m: int = 3000) -
     if not rows:
         return pd.DataFrame(columns=["Tür", "Ad", "Mesafe (km)", "enlem", "boylam"])
     return pd.DataFrame(rows).sort_values("Mesafe (km)").reset_index(drop=True)
+
+
+def fetch_nasa_firms_turkiye() -> pd.DataFrame:
+    """
+    NASA FIRMS (VIIRS Suomi-NPP & MODIS) açık 24 saatlik Avrupa akışından
+    Türkiye sınırları içindeki canlı termal anomali / uydu yangın noktalarını çeker.
+    """
+    urls = [
+        ("VIIRS-SNPP", "https://firms.modaps.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Europe_24h.csv"),
+        ("MODIS-C6.1", "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Europe_24h.csv"),
+    ]
+    frames = []
+    for uydu, url in urls:
+        try:
+            r = requests.get(url, timeout=20)
+            if r.status_code != 200 or "latitude" not in r.text[:200]:
+                continue
+            df_u = pd.read_csv(io.StringIO(r.text))
+            df_u = df_u[
+                (df_u["latitude"] >= 35.8) & (df_u["latitude"] <= 42.2)
+                & (df_u["longitude"] >= 25.8) & (df_u["longitude"] <= 45.0)
+            ].copy()
+            if df_u.empty:
+                continue
+            df_u["uydu"] = uydu
+            frames.append(df_u)
+        except Exception:
+            continue
+
+    if not frames:
+        return pd.DataFrame(columns=["il", "enlem", "boylam", "frp_mw", "guven", "tarih", "saat_utc", "uydu"])
+
+    raw = pd.concat(frames, ignore_index=True)
+    raw["il"] = [koordinattan_il_bul(float(la), float(lo)) for la, lo in zip(raw["latitude"], raw["longitude"])]
+    raw = raw[raw["il"] != "Bilinmiyor / Yurt Dışı"].copy()
+    if raw.empty:
+        return pd.DataFrame(columns=["il", "enlem", "boylam", "frp_mw", "guven", "tarih", "saat_utc", "uydu"])
+
+    out = pd.DataFrame({
+        "il": raw["il"],
+        "enlem": raw["latitude"].round(4),
+        "boylam": raw["longitude"].round(4),
+        "frp_mw": pd.to_numeric(raw.get("frp", 0.0), errors="coerce").fillna(0.0).round(1),
+        "guven": raw.get("confidence", "nominal").astype(str),
+        "tarih": raw.get("acq_date", "").astype(str),
+        "saat_utc": raw.get("acq_time", "").astype(str).str.zfill(4).apply(lambda s: f"{s[:2]}:{s[2:]}" if len(s) >= 4 else s),
+        "uydu": raw["uydu"],
+    })
+    return out.sort_values("frp_mw", ascending=False).reset_index(drop=True)

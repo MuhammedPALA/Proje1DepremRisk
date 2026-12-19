@@ -6,8 +6,14 @@ import streamlit as st
 from streamlit_folium import st_folium
 
 from core.geo import FAULT_DATA
+from core.hazards import fetch_acil_altyapi_overpass
 from core.maps import renk_getir
 from core.models import konum_risk_karnesi, deprem_senaryo_simulasyonu
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _cached_acil_altyapi(lat_r: float, lon_r: float, yaricap_m: int) -> pd.DataFrame:
+    return fetch_acil_altyapi_overpass(lat_r, lon_r, yaricap_m=yaricap_m)
 
 
 SEHIR_KOORD = {
@@ -73,13 +79,64 @@ def render_konum_view(df_ham: pd.DataFrame):
         st.caption(f"Simülasyon Referansı: **{karne['en_yakin_fay']}** ({karne['fay_mesafesi_km']} km, h = {sen_derinlik} km)")
         st.dataframe(sen_df, use_container_width=True, hide_index=True)
 
+    with st.expander("🏥 En Yakın Acil Altyapı (Hastane, İtfaiye & Toplanma Alanları)", expanded=True):
+        ac1, ac2 = st.columns([1.4, 1])
+        altyapi_aktif = ac1.checkbox("🗺️ Seçili noktanın çevresindeki acil tesisleri haritada ve tabloda göster (OSM)", value=True)
+        altyapi_m = ac2.select_slider("Acil Tesis Tarama Mesafesi", options=[1500, 2500, 3500, 5000], value=3000, format_func=lambda x: f"{x/1000:.1f} km")
+        df_altyapi = pd.DataFrame()
+        if altyapi_aktif:
+            try:
+                with st.spinner("OpenStreetMap Overpass üzerinden en yakın hastane, itfaiye ve toplanma alanları taranıyor..."):
+                    df_altyapi = _cached_acil_altyapi(round(k_lat, 3), round(k_lon, 3), int(altyapi_m))
+            except Exception as e:
+                st.warning(f"Acil altyapı verisi anlık alınamadı (Overpass yoğun olabilir): {e}")
+
+        if not df_altyapi.empty:
+            hastaneler = df_altyapi[df_altyapi["Tür"] == "🏥 Hastane"]
+            itfaiyeler = df_altyapi[df_altyapi["Tür"] == "🚒 İtfaiye"]
+            toplanma = df_altyapi[df_altyapi["Tür"].isin(["🏕️ Toplanma Alanı", "🌳 Park / Açık Alan"])]
+            m1, m2, m3 = st.columns(3)
+            m1.metric(
+                "🏥 En Yakın Hastane",
+                f"{hastaneler.iloc[0]['Mesafe (km)']} km" if not hastaneler.empty else "Bulunamadı",
+                str(hastaneler.iloc[0]["Ad"])[:28] if not hastaneler.empty else f"{altyapi_m/1000:.1f} km içinde yok",
+            )
+            m2.metric(
+                "🚒 En Yakın İtfaiye",
+                f"{itfaiyeler.iloc[0]['Mesafe (km)']} km" if not itfaiyeler.empty else "Bulunamadı",
+                str(itfaiyeler.iloc[0]["Ad"])[:28] if not itfaiyeler.empty else f"{altyapi_m/1000:.1f} km içinde yok",
+            )
+            m3.metric(
+                "🏕️ En Yakın Açık / Toplanma",
+                f"{toplanma.iloc[0]['Mesafe (km)']} km" if not toplanma.empty else "Bulunamadı",
+                str(toplanma.iloc[0]["Ad"])[:28] if not toplanma.empty else f"{altyapi_m/1000:.1f} km içinde yok",
+            )
+            st.dataframe(df_altyapi[["Tür", "Ad", "Mesafe (km)"]].head(15), use_container_width=True, height=220, hide_index=True)
+        elif altyapi_aktif:
+            st.info("Bu yarıçapta OpenStreetMap kaydı bulunamadı — tarama mesafesini artırabilirsiniz.")
+
     ESRI_STREET = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
-    m_konum = folium.Map(location=[k_lat, k_lon], zoom_start=8, tiles=None)
+    m_konum = folium.Map(location=[k_lat, k_lon], zoom_start=11 if (altyapi_aktif and not df_altyapi.empty) else 8, tiles=None)
     folium.TileLayer(tiles=ESRI_STREET, attr="Esri", name="Esri Sokak").add_to(m_konum)
     if FAULT_DATA:
         folium.GeoJson(FAULT_DATA, name="GEM/MTA Diri Faylar", style_function=lambda _: {"color": "#B71C1C", "weight": 2.4, "opacity": 0.8}).add_to(m_konum)
-    folium.Circle(location=[k_lat, k_lon], radius=k_yaricap * 1000, color="#1D4ED8", fill=True, fill_color="#3B82F6", fill_opacity=0.10).add_to(m_konum)
+    folium.Circle(location=[k_lat, k_lon], radius=k_yaricap * 1000, color="#1D4ED8", fill=True, fill_color="#3B82F6", fill_opacity=0.08).add_to(m_konum)
     folium.Marker(location=[k_lat, k_lon], popup=f"<b>{karne['il']}</b><br>Risk: {karne['risk_derecesi']}", icon=folium.Icon(color="blue", icon="crosshairs", prefix="fa")).add_to(m_konum)
+
+    if not df_altyapi.empty:
+        fg_altyapi = folium.FeatureGroup(name="🏥 Acil Altyapı (Hastane / İtfaiye / Toplanma)", show=True)
+        for _, ar in df_altyapi.head(25).iterrows():
+            tur = ar["Tür"]
+            ico_color = "red" if "Hastane" in tur else ("orange" if "İtfaiye" in tur else "green")
+            ico_name = "plus-square" if "Hastane" in tur else ("fire-extinguisher" if "İtfaiye" in tur else "tree")
+            folium.Marker(
+                location=[float(ar["enlem"]), float(ar["boylam"])],
+                tooltip=f"{tur}: {ar['Ad']} ({ar['Mesafe (km)']} km)",
+                popup=f"<b>{tur}</b><br>{ar['Ad']}<br>Mesafe: {ar['Mesafe (km)']} km",
+                icon=folium.Icon(color=ico_color, icon=ico_name, prefix="fa"),
+            ).add_to(fg_altyapi)
+        fg_altyapi.add_to(m_konum)
+
     for _, r in karne["yakin_df"].iterrows():
         folium.CircleMarker(
             location=[float(r["enlem"]), float(r["boylam"])],
@@ -87,6 +144,7 @@ def render_konum_view(df_ham: pd.DataFrame):
             color="black", weight=1, fill=True, fill_color=renk_getir(r.get("oncelik", "Düşük")), fill_opacity=0.88,
             tooltip=f"{r['yer']} — {r['buyukluk']:.1f} M ({r['uzaklik_km']} km)",
         ).add_to(m_konum)
+    folium.LayerControl(collapsed=True).add_to(m_konum)
 
     st.caption("🎯 Harita üzerinde herhangi bir noktaya **tek tıkla** basarak anında yeni risk karnesi hesaplayın.")
     map_out = st_folium(m_konum, use_container_width=True, height=430, returned_objects=["last_clicked"])
