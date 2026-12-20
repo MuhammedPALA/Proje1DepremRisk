@@ -81,7 +81,7 @@ def soruyu_yanitla(
                     a = sa.iloc[0]
                     parcalar.append(
                         f"- **Hava Kirliliği:** Avrupa AQI **{a['aqi']:.0f}** ({a['seviye']}) | "
-                        f"PM2.5: **{a['pm2_5']} µg/m³**, PM10: **{a['pm10']} µg/m³**, Çöl Tozu: **{a['toz_ug_m3']} µg/m³**"
+                        f"PM2.5: **{a['pm25']} µg/m³**, PM10: **{a['pm10']} µg/m³**, Çöl Tozu: **{a['toz_ug_m3']} µg/m³**"
                     )
             return "\n".join(parcalar)
 

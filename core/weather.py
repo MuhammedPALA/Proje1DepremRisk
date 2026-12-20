@@ -208,8 +208,8 @@ def fetch_turkiye_hava_durumu(gun_index: int = 0) -> pd.DataFrame:
     return parse_hava_gun(payload, gun_index=gun_index)
 
 
-def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
-    """AFAD / MGM MeteoUYARI standart renkleriyle (Yeşil/Sarı/Turuncu/Kırmızı) 81 il Folium haritası üretir."""
+def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame, df_aqi: pd.DataFrame | None = None):
+    """AFAD / MGM MeteoUYARI standart renkleriyle (Yeşil/Sarı/Turuncu/Kırmızı) 81 il Folium haritası üretir (Hava Kirliliği tooltip dahil)."""
     if not FOLIUM_VAR or df_hava is None or df_hava.empty:
         return None
 
@@ -222,6 +222,7 @@ def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
     Fullscreen().add_to(harita)
 
     il_map = df_hava.set_index("il").to_dict(orient="index")
+    aqi_map = df_aqi.set_index("il").to_dict(orient="index") if (df_aqi is not None and not df_aqi.empty and "il" in df_aqi.columns) else {}
 
     if GEO_DATA:
         enriched = {"type": "FeatureCollection", "features": []}
@@ -231,6 +232,7 @@ def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
                 continue
             il_adi = GEO_NAME_MAP.get(raw, raw)
             info = il_map.get(il_adi, {})
+            aqi_info = aqi_map.get(il_adi, {})
             kod = info.get("uyari_kodu", "Yeşil")
             new_props = dict(feat.get("properties", {}))
             new_props["il_adi"] = il_adi
@@ -240,6 +242,13 @@ def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
                 f"{info.get('durum', '-')} | {info.get('sicaklik_c', '-')}°C ({info.get('min_c', '-')}..{info.get('max_c', '-')}°C) | "
                 f"Hamle: {info.get('hamle_kmh', '-')} km/sa | Yağış: {info.get('yagis_24s_mm', '-')} mm"
             )
+            if aqi_info:
+                new_props["hava_kirliligi"] = (
+                    f"AQI {aqi_info.get('aqi', '-'):.0f} ({aqi_info.get('seviye', '-')}) | "
+                    f"PM2.5: {aqi_info.get('pm25', '-')} · PM10: {aqi_info.get('pm10', '-')} · Toz: {aqi_info.get('toz_ug_m3', '-')} µg/m³"
+                )
+            else:
+                new_props["hava_kirliligi"] = "Veri yüklenemedi"
             enriched["features"].append({
                 "type": "Feature",
                 "properties": new_props,
@@ -260,8 +269,8 @@ def hava_durumu_haritasi_olustur(df_hava: pd.DataFrame):
             name="MGM / AFAD MeteoUYARI Renk Haritası",
             style_function=style_fn,
             tooltip=folium.GeoJsonTooltip(
-                fields=["il_adi", "uyari_kodu", "uyari_sebebi", "ozet"],
-                aliases=["İl:", "Uyarı Kodu:", "Sebep:", "Durum:"],
+                fields=["il_adi", "uyari_kodu", "uyari_sebebi", "ozet", "hava_kirliligi"],
+                aliases=["İl:", "Uyarı Kodu:", "Sebep:", "Hava Durumu:", "Hava Kirliliği:"],
                 sticky=True,
             ),
         ).add_to(harita)

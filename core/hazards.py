@@ -83,6 +83,72 @@ def fetch_hava_kalitesi_81il() -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values(["aqi", "toz_ug_m3"], ascending=False).reset_index(drop=True)
 
 
+def fetch_hava_kalitesi_trend_14gun(il_adi: str | None = None) -> pd.DataFrame:
+    """
+    Son 7 gün (geçmiş) + Gelecek 7 gün (tahmin) için günlük ortalama Avrupa AQI, PM10 ve PM2.5 trendi.
+    il_adi verilmezse Türkiye'nin 7 coğrafi bölgesini temsil eden 12 büyük ilin ortalamasını hesaplar.
+    """
+    merkezler = il_merkezleri_getir()
+    if merkezler.empty:
+        return pd.DataFrame()
+
+    if il_adi and il_adi != "Türkiye Ortalaması (7 Bölge)":
+        secim = merkezler[merkezler["il"] == il_adi]
+    else:
+        temsili = ["İstanbul", "Ankara", "İzmir", "Antalya", "Adana", "Bursa", "Trabzon", "Erzurum", "Diyarbakır", "Konya", "Samsun", "Van"]
+        secim = merkezler[merkezler["il"].isin(temsili)]
+
+    if secim.empty:
+        return pd.DataFrame()
+
+    lats = ",".join(secim["enlem"].astype(str).tolist())
+    lons = ",".join(secim["boylam"].astype(str).tolist())
+    url = "https://air-quality-api.open-meteo.com/v1/air-quality"
+    params = {
+        "latitude": lats,
+        "longitude": lons,
+        "hourly": "european_aqi,pm10,pm2_5",
+        "past_days": 7,
+        "forecast_days": 7,
+        "timezone": "Europe/Istanbul",
+    }
+    r = requests.get(url, params=params, timeout=25)
+    r.raise_for_status()
+    payload = r.json()
+    if isinstance(payload, dict):
+        payload = [payload]
+
+    frames = []
+    for item in payload:
+        h = item.get("hourly", {})
+        times = h.get("time", [])
+        if not times:
+            continue
+        frames.append(pd.DataFrame({
+            "tarih": [str(t)[:10] for t in times],
+            "aqi": pd.to_numeric(h.get("european_aqi", []), errors="coerce"),
+            "pm10": pd.to_numeric(h.get("pm10", []), errors="coerce"),
+            "pm25": pd.to_numeric(h.get("pm2_5", []), errors="coerce"),
+        }))
+
+    if not frames:
+        return pd.DataFrame()
+
+    birlesik = pd.concat(frames, ignore_index=True)
+    gunluk = birlesik.groupby("tarih", as_index=False).agg(
+        ort_aqi=("aqi", "mean"),
+        ort_pm10=("pm10", "mean"),
+        ort_pm25=("pm25", "mean"),
+    ).dropna(subset=["ort_aqi"]).sort_values("tarih").reset_index(drop=True)
+
+    gunluk["ort_aqi"] = gunluk["ort_aqi"].round(1)
+    gunluk["ort_pm10"] = gunluk["ort_pm10"].round(1)
+    gunluk["ort_pm25"] = gunluk["ort_pm25"].round(1)
+    bugun_str = pd.Timestamp.now(tz="Europe/Istanbul").strftime("%Y-%m-%d")
+    gunluk["donem"] = np.where(gunluk["tarih"] < bugun_str, "Son 7 Gün (Geçmiş)", "Bugün & Gelecek 7 Gün (Tahmin)")
+    return gunluk
+
+
 def sel_heyelan_riski_hesapla(df_hava: pd.DataFrame) -> pd.DataFrame:
     """3 günlük kümülatif yağış × AFAD heyelan duyarlılık katsayısı ile 0-100 risk skoru hesaplar."""
     if df_hava is None or df_hava.empty:
