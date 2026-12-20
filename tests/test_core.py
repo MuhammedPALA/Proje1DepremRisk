@@ -127,6 +127,11 @@ class TestDepremRiskMotoru(unittest.TestCase):
         ans_fay = soruyu_yanitla("İzmir'e en yakın diri fay kaç km?", df)
         self.assertIn("İzmir", ans_fay)
         self.assertIn("km", ans_fay)
+        ans_35g = soruyu_yanitla("son 35 günde en çok deprem olan 15 ili listele", df)
+        self.assertIn("Son 35 günde", ans_35g)
+        self.assertIn("Balıkesir", ans_35g)
+        ans_cnt = soruyu_yanitla("son 30 günde 4.0 üstü kaç deprem oldu?", df)
+        self.assertIn("1", ans_cnt)
 
     def test_il_ozel_pdf_uret(self):
         df = pd.DataFrame([
