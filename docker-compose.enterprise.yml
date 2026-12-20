@@ -1,0 +1,60 @@
+# AFAD / Kurum İçi (On-Premise — Türkiye Veri Merkezi) Enterprise Dağıtım Paketi
+# Kullanım: docker compose -f docker-compose.enterprise.yml up -d --build
+services:
+  postgis:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: afetradar-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: afetradar
+      POSTGRES_USER: afetradar_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Degistir_Guclu_Parola_2026}
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+      - ./init_postgis.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U afetradar_app -d afetradar"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: afetradar-api
+    restart: unless-stopped
+    depends_on:
+      postgis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://afetradar_app:${POSTGRES_PASSWORD:-Degistir_Guclu_Parola_2026}@postgis:5432/afetradar
+      AFETRADAR_AUDIT_LOG: /app/outputs/audit_siem.jsonl
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./outputs:/app/outputs
+      - ./data:/app/data
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: afetradar-web
+    restart: unless-stopped
+    depends_on:
+      postgis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://afetradar_app:${POSTGRES_PASSWORD:-Degistir_Guclu_Parola_2026}@postgis:5432/afetradar
+      AFETRADAR_RBAC_ENABLED: ${AFETRADAR_RBAC_ENABLED:-false}
+      AFETRADAR_AUDIT_LOG: /app/outputs/audit_siem.jsonl
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./outputs:/app/outputs
+      - ./data:/app/data
+
+volumes:
+  postgis_data:

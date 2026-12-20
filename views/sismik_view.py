@@ -5,6 +5,7 @@ import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
 
+from backtest_dogrulama import backtest_calistir, backtest_pdf_uret
 from core.models import sismik_anomali_hesapla, omori_artci_analizi, reasenberg_jones_artci_olasiligi
 
 
@@ -162,3 +163,28 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
     fig_rj.update_layout(barmode="group", yaxis_title="En Az 1 Artçı Olasılığı (%)", yaxis_range=[0, 105], height=330)
     st.plotly_chart(fig_rj, use_container_width=True)
     st.dataframe(df_rj.drop(columns=["m_val"]), use_container_width=True, hide_index=True)
+
+    st.divider()
+    with st.expander("🏅 AFAD-TADAS Bilimsel Doğrulama (2020–2023 Tarihsel Backtesting)", expanded=False):
+        st.caption(
+            "Modelimizin **6 Şubat 2023 Kahramanmaraş (Mw 7.7)**, **30 Ekim 2020 İzmir (Mw 6.6)** ve "
+            "**24 Ocak 2020 Elazığ (Mw 6.8)** gerçek AFAD-TADAS ivmeölçer kayıtlarıyla kıyaslaması."
+        )
+        bt = backtest_calistir()
+        bk1, bk2, bk3, bk4 = st.columns(4)
+        bk1.metric("Log10 PGA RMSE", f"{bt['log10_pga_rmse']}")
+        bk2.metric("MMI Ort. Hata (MAE)", f"{bt['mmi_mae']} MMI")
+        bk3.metric("İzmir Zemin Büyütme", f"{bt['izmir_model_buyutme']}x", f"Gerçek: {bt['izmir_gozlenen_buyutme']}x")
+        bk4.metric("TAMP Seviye İsabeti", bt["tamp_isabet_str"])
+
+        st.markdown("##### 📡 AFAD-TADAS İstasyon Bazlı PGA & MMI Kıyaslaması")
+        st.dataframe(bt["istasyon_df"], use_container_width=True, hide_index=True)
+        st.markdown("##### 🚨 7 Günlük Artçı Tahmini & TAMP Seviye Doğrulaması")
+        st.dataframe(bt["olay_df"], use_container_width=True, hide_index=True)
+        st.download_button(
+            label="📄 AFAD Bilimsel Doğrulama Teknik Raporunu İndir (PDF)",
+            data=backtest_pdf_uret(pdf_path=None),
+            file_name="AFAD_Bilimsel_Dogrulama_Raporu.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )

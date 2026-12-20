@@ -22,9 +22,11 @@ from proje1_deprem_risk import (
     sismik_anomali_hesapla,
     omori_artci_analizi,
 )
+from backtest_dogrulama import backtest_calistir, backtest_pdf_uret
 from core.assistant import soruyu_yanitla
 from core.gmpe import akkar_kale_pga_pgv, tbdy_zemin_kiyaslama_tablosu
 from core.models import reasenberg_jones_artci_olasiligi
+from core.security import audit_log_yaz, audit_zincir_dogrula, rbac_yetkili_mi
 from core.tamp import TAMP_23_GRUPLAR, senaryodan_tamp_seviyesi, tamp_aktivasyon_tablosu
 from core.weather import meteo_uyari_hesapla
 from rapor_uret import il_ozel_pdf_uret
@@ -178,6 +180,25 @@ class TestDepremRiskMotoru(unittest.TestCase):
         fc = json.loads(ogc_resp.body)
         self.assertEqual(fc["type"], "FeatureCollection")
         self.assertIsInstance(fc["features"], list)
+
+    def test_siem_audit_log_zincir_ve_rbac(self):
+        with tempfile.TemporaryDirectory() as tmpd:
+            log_p = os.path.join(tmpd, "siem.jsonl")
+            audit_log_yaz("login", actor="op1", role="operator", log_path=log_p)
+            audit_log_yaz("cap_export", actor="op1", role="operator", detail={"n": 5}, log_path=log_p)
+            ok, n = audit_zincir_dogrula(log_p)
+            self.assertTrue(ok)
+            self.assertEqual(n, 2)
+        self.assertTrue(rbac_yetkili_mi("yonetici", "push"))
+        self.assertFalse(rbac_yetkili_mi("izleyici", "push"))
+
+    def test_backtest_2020_2023_ve_pdf(self):
+        bt = backtest_calistir()
+        self.assertLess(bt["log10_pga_rmse"], 0.25)
+        self.assertLess(bt["mmi_mae"], 1.0)
+        self.assertIn("3/3", bt["tamp_isabet_str"])
+        pdf_b = backtest_pdf_uret(pdf_path=None)
+        self.assertTrue(pdf_b.startswith(b"%PDF"))
 
 
 if __name__ == "__main__":

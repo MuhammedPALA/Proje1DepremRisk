@@ -3,6 +3,8 @@ import os
 import pandas as pd
 import streamlit as st
 
+from backtest_dogrulama import backtest_pdf_uret
+from core.security import audit_log_yaz
 from rapor_uret import rapor_olustur
 
 
@@ -35,15 +37,24 @@ def render_rapor_view(df_filtre: pd.DataFrame):
         if st.button("📄 Çoklu Afet PDF/HTML Bülten Üret", use_container_width=True, type="primary"):
             with st.spinner("Deprem + MeteoUYARI Çoklu Afet Bülteni hazırlanıyor..."):
                 rapor_olustur(hava_ekle=True)
+                audit_log_yaz("bulletin_generated", detail={"records": int(len(df_filtre))})
             st.success("Çoklu Afet Bülteni `outputs/` klasöründe üretildi!")
     with dl3:
-        pdf_file = "outputs/Haftalik_Deprem_Bulteni.pdf"
-        if os.path.exists(pdf_file):
-            with open(pdf_file, "rb") as f_pdf:
-                st.download_button(
-                    label="📕 PDF Bülteni İndir",
-                    data=f_pdf.read(),
-                    file_name="Turkiye_Coklu_Afet_Bulteni.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                )
+        st.download_button(
+            label="🏅 AFAD Backtesting Raporu (PDF)",
+            data=backtest_pdf_uret(pdf_path=None),
+            file_name="AFAD_Bilimsel_Dogrulama_Raporu.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
+
+    pdf_file = "outputs/Haftalik_Deprem_Bulteni.pdf"
+    if os.path.exists(pdf_file):
+        with open(pdf_file, "rb") as f_pdf:
+            st.download_button(
+                label="📕 Güncel Çoklu Afet Bültenini İndir (PDF)",
+                data=f_pdf.read(),
+                file_name="Turkiye_Coklu_Afet_Bulteni.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+            )

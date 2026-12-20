@@ -16,6 +16,8 @@ __pycache__/
 outputs/streamlit.log
 outputs/api.log
 outputs/expo_web.log
+outputs/audit_siem.jsonl
+outputs/AFAD_Bilimsel_Dogrulama_Raporu.pdf
 outputs/deprem_risk_haritasi_canli.html
 outputs/Haftalik_Deprem_Bulteni.pdf
 outputs/Haftalik_Deprem_Bulteni.html
