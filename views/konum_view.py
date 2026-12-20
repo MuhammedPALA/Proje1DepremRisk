@@ -162,7 +162,7 @@ def render_konum_view(df_ham: pd.DataFrame):
     with st.expander("🏥 En Yakın Acil Altyapı (Hastane, İtfaiye & Toplanma Alanları)", expanded=True):
         ac1, ac2 = st.columns([1.4, 1])
         altyapi_aktif = ac1.checkbox("🗺️ Seçili noktanın çevresindeki acil tesisleri haritada ve tabloda göster (OSM)", value=True)
-        altyapi_m = ac2.select_slider("Acil Tesis Tarama Mesafesi", options=[1500, 2500, 3500, 5000], value=3000, format_func=lambda x: f"{x/1000:.1f} km")
+        altyapi_m = ac2.select_slider("Acil Tesis Tarama Mesafesi", options=[1500, 2500, 3000, 3500, 5000], value=3000, format_func=lambda x: f"{x/1000:.1f} km")
         df_altyapi = pd.DataFrame()
         if altyapi_aktif:
             try:
