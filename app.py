@@ -83,13 +83,13 @@ st.markdown(
         .sub-header { font-size: 0.78rem !important; }
         div[data-testid="metric-container"] { padding: 8px 10px !important; }
         div[data-testid="stHorizontalBlock"] { gap: 0.4rem !important; }
-        .st-key-floating_chat_wrap { bottom: 14px !important; right: 14px !important; }
+        .st-key-floating_chat_wrap { bottom: 62px !important; right: 14px !important; }
     }
     .st-key-floating_chat_wrap {
         position: fixed !important;
-        bottom: 22px !important;
-        right: 24px !important;
-        z-index: 99999 !important;
+        bottom: 68px !important;
+        right: 20px !important;
+        z-index: 2147483647 !important;
         width: auto !important;
     }
     .st-key-floating_chat_wrap button[data-testid="stPopoverButton"] {
