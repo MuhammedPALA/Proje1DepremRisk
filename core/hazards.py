@@ -170,10 +170,63 @@ def il_koroplet_haritasi(df: pd.DataFrame, skor_kolon: str, seviye_kolon: str, b
     return m
 
 
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+    return round(2 * 6371.0 * math.asin(math.sqrt(min(1.0, a))), 2)
+
+
+def _fetch_acil_altyapi_photon(lat: float, lon: float, yaricap_m: int = 3000) -> pd.DataFrame:
+    """Overpass yoğun olduğunda Photon (OpenStreetMap) üzerinden hızlı yedek acil altyapı sorgusu."""
+    deg = max(0.025, (yaricap_m / 111000.0) * 1.4)
+    bbox = f"{lon - deg:.5f},{lat - deg:.5f},{lon + deg:.5f},{lat + deg:.5f}"
+    headers = {"User-Agent": "TurkiyeDepremRiskPlatformu/4.0"}
+    sorgular = [
+        ("hastane", "amenity:hospital", "🏥 Hastane"),
+        ("itfaiye", "amenity:fire_station", "🚒 İtfaiye"),
+        ("park", "leisure:park", "🌳 Park / Açık Alan"),
+        ("meydan", "leisure:park", "🏕️ Toplanma Alanı"),
+    ]
+    rows = []
+    seen = set()
+    max_km = yaricap_m / 1000.0
+    for q, osm_tag, tur in sorgular:
+        try:
+            r = requests.get(
+                "https://photon.komoot.io/api/",
+                params={"q": q, "osm_tag": osm_tag, "lat": lat, "lon": lon, "bbox": bbox, "limit": 8},
+                headers=headers,
+                timeout=8,
+            )
+            if r.status_code != 200:
+                continue
+            for feat in r.json().get("features", []):
+                coords = feat.get("geometry", {}).get("coordinates", [])
+                props = feat.get("properties", {})
+                if len(coords) < 2:
+                    continue
+                e_lon, e_lat = float(coords[0]), float(coords[1])
+                km = _haversine_km(lat, lon, e_lat, e_lon)
+                if km > max_km * 1.35:
+                    continue
+                ad = props.get("name") or props.get("street") or tur
+                key = (tur, ad)
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append({"Tür": tur, "Ad": ad, "Mesafe (km)": km, "enlem": e_lat, "boylam": e_lon})
+        except Exception:
+            continue
+    if not rows:
+        return pd.DataFrame(columns=["Tür", "Ad", "Mesafe (km)", "enlem", "boylam"])
+    return pd.DataFrame(rows).sort_values("Mesafe (km)").reset_index(drop=True)
+
+
 def fetch_acil_altyapi_overpass(lat: float, lon: float, yaricap_m: int = 3000) -> pd.DataFrame:
-    """OpenStreetMap Overpass API ile seçili noktanın çevresindeki Hastane, İtfaiye ve Park/Toplanma alanlarını çeker."""
+    """OpenStreetMap Overpass (hızlı Photon OSM yedekli) ile Hastane, İtfaiye ve Park/Toplanma alanlarını çeker."""
     query = f"""
-    [out:json][timeout:18];
+    [out:json][timeout:10];
     (
       node["amenity"="hospital"](around:{yaricap_m},{lat},{lon});
       way["amenity"="hospital"](around:{yaricap_m},{lat},{lon});
@@ -184,9 +237,22 @@ def fetch_acil_altyapi_overpass(lat: float, lon: float, yaricap_m: int = 3000) -
     );
     out center 40;
     """
-    r = requests.post("https://overpass-api.de/api/interpreter", data={"data": query}, timeout=22)
-    r.raise_for_status()
-    elements = r.json().get("elements", [])
+    headers = {"User-Agent": "TurkiyeDepremRiskPlatformu/4.0"}
+    elements = None
+    for endpoint in [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+    ]:
+        try:
+            r = requests.post(endpoint, data={"data": query}, headers=headers, timeout=8)
+            if r.status_code == 200 and r.text.lstrip().startswith("{"):
+                elements = r.json().get("elements", [])
+                break
+        except Exception:
+            continue
+
+    if not elements:
+        return _fetch_acil_altyapi_photon(lat, lon, yaricap_m=yaricap_m)
 
     rows = []
     seen = set()
@@ -210,16 +276,11 @@ def fetch_acil_altyapi_overpass(lat: float, lon: float, yaricap_m: int = 3000) -
         if key in seen:
             continue
         seen.add(key)
-
-        # Haversine mesafe (km)
-        dlat = math.radians(e_lat - lat)
-        dlon = math.radians(e_lon - lon)
-        a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat)) * math.cos(math.radians(e_lat)) * math.sin(dlon / 2) ** 2
-        km = round(2 * 6371.0 * math.asin(math.sqrt(min(1.0, a))), 2)
-        rows.append({"Tür": tur, "Ad": ad, "Mesafe (km)": km, "enlem": e_lat, "boylam": e_lon})
+        km = _haversine_km(lat, lon, float(e_lat), float(e_lon))
+        rows.append({"Tür": tur, "Ad": ad, "Mesafe (km)": km, "enlem": float(e_lat), "boylam": float(e_lon)})
 
     if not rows:
-        return pd.DataFrame(columns=["Tür", "Ad", "Mesafe (km)", "enlem", "boylam"])
+        return _fetch_acil_altyapi_photon(lat, lon, yaricap_m=yaricap_m)
     return pd.DataFrame(rows).sort_values("Mesafe (km)").reset_index(drop=True)
 
 

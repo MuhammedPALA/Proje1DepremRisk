@@ -29,7 +29,6 @@ from views.hava_view import render_hava_view
 from views.analiz_view import render_analiz_view
 from views.sismik_view import render_sismik_view
 from views.konum_view import render_konum_view
-from views.demo_view import render_demo_view
 from views.rapor_view import render_rapor_view
 
 st.set_page_config(
@@ -215,18 +214,17 @@ if secili_il != "Tümü":
 
 # ---------------- ANA BAŞLIK & MOBİL UYUMLU ÜST MENÜ ----------------
 st.markdown('<div class="main-header">🌋 Türkiye Çoklu Afet ve Deprem Risk Paneli</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">AFAD + Kandilli + USGS + NASA FIRMS | 983 GEM/MTA Diri Fay | TAMP/MMI, 7G MeteoUYARI & Çoklu Afet</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">AFAD + Kandilli + USGS | 983 GEM/MTA Diri Fay | TAMP/MMI, 7G MeteoUYARI & Hava Kalitesi</div>', unsafe_allow_html=True)
 
 SAYFALAR = [
     ("harita", "🗺️ Deprem"),
     ("hava", "🌦️ Hava"),
-    ("demo", "🔥 Çoklu Afet"),
     ("analiz", "📊 Analiz"),
     ("sismik", "🧮 Modeller"),
     ("konum", "📍 Konum"),
     ("tablo", "📋 Rapor"),
 ]
-if "aktif_sayfa" not in st.session_state:
+if "aktif_sayfa" not in st.session_state or st.session_state["aktif_sayfa"] == "demo":
     st.session_state["aktif_sayfa"] = "harita"
 
 nav_cols = st.columns(len(SAYFALAR))
@@ -240,7 +238,7 @@ for col, (key, label) in zip(nav_cols, SAYFALAR):
 b_val, b_err, n_b = gutenberg_richter_b_degeri(df_filtre, mc=3.0, pencere_gun=365)
 b7_val, b7_err, n_b7 = gutenberg_richter_b_degeri(df_filtre, mc=2.0, pencere_gun=7)
 
-if st.session_state["aktif_sayfa"] not in ("hava", "demo"):
+if st.session_state["aktif_sayfa"] != "hava":
     k1, k2, k3, k4, k5 = st.columns(5)
     k1.metric("Toplam Deprem", f"{len(df_filtre)}")
     k2.metric("Maks. Büyüklük", f"{df_filtre['buyukluk'].max():.1f} M" if not df_filtre.empty else "-")
@@ -249,7 +247,7 @@ if st.session_state["aktif_sayfa"] not in ("hava", "demo"):
     k5.metric("b-Değeri (7G)", f"{b7_val:.2f} ± {b7_err:.2f}" if b7_val is not None else (f"{b_val:.2f}" if b_val else "-"))
 
 aktif = st.session_state["aktif_sayfa"]
-if aktif not in ("hava", "demo") and df_filtre.empty:
+if aktif != "hava" and df_filtre.empty:
     st.warning("Seçili filtrelere uyan deprem kaydı bulunamadı.")
     st.stop()
 
@@ -264,7 +262,5 @@ elif aktif == "sismik":
     render_sismik_view(df_filtre, df_ham, b_val, b_err, n_b, b7_val, b7_err, n_b7)
 elif aktif == "konum":
     render_konum_view(df_ham)
-elif aktif == "demo":
-    render_demo_view()
 elif aktif == "tablo":
     render_rapor_view(df_filtre)
