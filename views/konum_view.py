@@ -2,13 +2,16 @@
 import numpy as np
 import pandas as pd
 import folium
+import plotly.express as px
 import streamlit as st
 from streamlit_folium import st_folium
 
 from core.geo import FAULT_DATA, en_yakin_fay_bul
+from core.gmpe import TBDY_ZEMIN_SINIFLARI, akkar_kale_pga_pgv, tbdy_zemin_kiyaslama_tablosu
 from core.hazards import fetch_acil_altyapi_overpass, fetch_hava_kalitesi_81il
 from core.maps import renk_getir
 from core.models import konum_risk_karnesi, deprem_senaryo_simulasyonu
+from core.tamp import TAMP_SEVIYELERI, senaryodan_tamp_seviyesi, tamp_aktivasyon_tablosu
 from core.weather import il_merkezleri_getir, fetch_turkiye_hava_durumu
 from rapor_uret import il_ozel_pdf_uret
 
@@ -181,14 +184,66 @@ def render_konum_view(df_ham: pd.DataFrame):
             st.session_state["konum_mod"] = "Haritada Tıklanan Nokta"
             st.rerun()
 
-    with st.expander("🎯 Deprem Senaryo Simülatörü — En Yakın Diri Fay Kırılırsa Ne Olur?", expanded=True):
-        sc1, sc2 = st.columns(2)
+    with st.expander("🎯 TBDY-2018 & Akkar–Kale GMPE Senaryo Simülatörü + TAMP 23 Grup Matrisi", expanded=True):
+        sc1, sc2, sc3 = st.columns(3)
         sen_derinlik = sc1.slider("Senaryo Odak Derinliği (km)", 5, 25, 10, 1)
-        sen_ozel_m = sc2.slider("Özel Senaryo Büyüklüğü (M)", 5.0, 7.8, 6.5, 0.1)
-        sen_m_list = tuple(sorted(set([5.5, 6.0, 6.5, 7.0, round(float(sen_ozel_m), 1)])))
-        sen_df = deprem_senaryo_simulasyonu(karne["fay_mesafesi_km"], derinlik_km=float(sen_derinlik), buyuklukler=sen_m_list)
-        st.caption(f"Simülasyon Referansı: **{karne['en_yakin_fay']}** ({karne['fay_mesafesi_km']} km, h = {sen_derinlik} km)")
-        st.dataframe(sen_df, use_container_width=True, hide_index=True)
+        sen_ozel_m = sc2.slider("Senaryo Büyüklüğü (Mw)", 5.0, 7.8, 6.5, 0.1)
+        zemin_kodlari = list(TBDY_ZEMIN_SINIFLARI.keys())
+        secili_zemin = sc3.selectbox(
+            "🏗️ TBDY-2018 Zemin Sınıfı",
+            options=zemin_kodlari,
+            index=2,
+            format_func=lambda k: TBDY_ZEMIN_SINIFLARI[k]["ad"],
+        )
+        gmpe_res = akkar_kale_pga_pgv(
+            mw=float(sen_ozel_m),
+            r_epi_km=float(karne["fay_mesafesi_km"]),
+            derinlik_km=float(sen_derinlik),
+            zemin_sinifi=secili_zemin,
+        )
+        tamp_kod = senaryodan_tamp_seviyesi(float(sen_ozel_m), gmpe_res["mmi"])
+        tamp_info = TAMP_SEVIYELERI[tamp_kod]
+
+        g1, g2, g3, g4 = st.columns(4)
+        g1.metric("Tahmini PGA", f"{gmpe_res['pga_g']:.3f} g", f"TBDY {secili_zemin} (Fs={gmpe_res['fs_tbdy']})")
+        g2.metric("Tahmini PGV", f"{gmpe_res['pgv_cms']:.1f} cm/sn", f"Vs30 ≈ {gmpe_res['vs30_ms']} m/sn")
+        g3.metric("Yerel Şiddet (MMI)", f"{gmpe_res['mmi']:.2f}", gmpe_res["siddet_sinifi"])
+        g4.metric("TAMP Müdahale Seviyesi", tamp_kod, tamp_info["destek"][:28])
+
+        st.caption(
+            f"Referans Fay: **{karne['en_yakin_fay']}** ({karne['fay_mesafesi_km']} km, h = {sen_derinlik} km) · "
+            f"**Beklenen Etki:** {gmpe_res['beklenen_etki']}"
+        )
+
+        tab_zemin, tab_tamp, tab_klasik = st.tabs([
+            "🏗️ ZA–ZE Zemin Büyütme Kıyaslaması (PGA & MMI)",
+            f"🚨 TAMP {tamp_kod} — 23 Afet Çalışma Grubu Matrisi",
+            "📊 Çoklu Büyüklük Tablosu (5.5–7.5 M)",
+        ])
+        with tab_zemin:
+            df_zem = tbdy_zemin_kiyaslama_tablosu(float(sen_ozel_m), float(karne["fay_mesafesi_km"]), float(sen_derinlik))
+            zc1, zc2 = st.columns([1.15, 1])
+            with zc1:
+                st.dataframe(df_zem.drop(columns=["Kod"]), use_container_width=True, hide_index=True)
+            with zc2:
+                fig_z = px.bar(
+                    df_zem, x="Kod", y="Tahmini PGA (g)", color="Tahmini MMI",
+                    color_continuous_scale="YlOrRd", text="Tahmini PGA (g)",
+                    title=f"Aynı Deprem (Mw {sen_ozel_m:.1f}) — Sert Kaya (ZA) vs Alüvyon (ZE)",
+                )
+                fig_z.update_traces(texttemplate="%{text:.3f}g", textposition="outside")
+                fig_z.update_layout(height=280, margin=dict(t=40, b=10))
+                st.plotly_chart(fig_z, use_container_width=True)
+        with tab_tamp:
+            st.markdown(f"**{tamp_info['baslik']}** — {tamp_info['kapsam']}")
+            df_tamp = tamp_aktivasyon_tablosu(tamp_kod)
+            aktif_n = int((df_tamp["Durum"] == "🟢 AKTİF / SEVK").sum())
+            st.caption(f"Bu senaryoda 23 TAMP Çalışma Grubundan **{aktif_n}** grup doğrudan aktif/sevk, **{23 - aktif_n}** grup teyakkuz durumundadır.")
+            st.dataframe(df_tamp, use_container_width=True, height=300, hide_index=True)
+        with tab_klasik:
+            sen_m_list = tuple(sorted(set([5.5, 6.0, 6.5, 7.0, round(float(sen_ozel_m), 1)])))
+            sen_df = deprem_senaryo_simulasyonu(karne["fay_mesafesi_km"], derinlik_km=float(sen_derinlik), buyuklukler=sen_m_list)
+            st.dataframe(sen_df, use_container_width=True, hide_index=True)
 
     if not karne["yakin_df"].empty:
         st.markdown(f"#### 📋 {k_yaricap} km Yarıçapındaki Deprem Kayıtları")

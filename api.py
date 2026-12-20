@@ -23,6 +23,7 @@ import time
 import math
 import sqlite3
 from datetime import datetime, timezone
+from xml.sax.saxutils import escape as xml_escape
 import requests
 import pandas as pd
 
@@ -30,9 +31,10 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
 
+from core.geo import FAULT_DATA
 from core.maps import interaktif_harita_olustur
 from core.models import konum_risk_karnesi, deprem_senaryo_simulasyonu
 from core.weather import fetch_turkiye_hava_durumu, hava_durumu_haritasi_olustur
@@ -432,12 +434,158 @@ async def harita_hava(request: Request) -> HTMLResponse:
     return HTMLResponse(harita.get_root().render())
 
 
+async def uyarilar_cap_xml(request: Request) -> Response:
+    """
+    OASIS Common Alerting Protocol (CAP v1.2 — CAP-TR uyumlu) XML acil uyarı akışı.
+    AFAD, MGM ve uluslararası erken uyarı sistemleriyle doğrudan birlikte çalışabilir.
+    """
+    resp_json = await uyarilar(request)
+    data = json.loads(resp_json.body)
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    alert_id = f"urn:tr:afetradar:cap:{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+
+    info_blocks = []
+    for item in data.get("alerts", [])[:25]:
+        tip = item.get("tip", "DEPREM")
+        cat = "Geo" if tip == "DEPREM" else "Met"
+        event = "Deprem Uyarısı" if tip == "DEPREM" else "Meteorolojik Uyarı (MeteoUYARI)"
+        sev = "Severe" if item.get("seviye") in ("KRITIK", "KIRMIZI") else "Moderate"
+        urg = "Immediate" if sev == "Severe" else "Expected"
+        headline = xml_escape(str(item.get("baslik", "")))
+        desc = xml_escape(str(item.get("mesaj", "")))
+        il_ad = xml_escape(str(item.get("il", "Türkiye")))
+        lat = float(item.get("lat", 39.0))
+        lon = float(item.get("lon", 35.0))
+        info_blocks.append(f"""  <info>
+    <language>tr-TR</language>
+    <category>{cat}</category>
+    <event>{event}</event>
+    <urgency>{urg}</urgency>
+    <severity>{sev}</severity>
+    <certainty>Observed</certainty>
+    <senderName>AfetRadar TR (AFAD + Kandilli + USGS + Open-Meteo)</senderName>
+    <headline>{headline}</headline>
+    <description>{desc}</description>
+    <area>
+      <areaDesc>{il_ad}</areaDesc>
+      <circle>{lat:.4f},{lon:.4f} 25.0</circle>
+    </area>
+  </info>""")
+
+    if not info_blocks:
+        info_blocks.append("""  <info>
+    <language>tr-TR</language>
+    <category>Geo</category>
+    <event>Normal İzleme Durumu</event>
+    <urgency>Past</urgency>
+    <severity>Minor</severity>
+    <certainty>Observed</certainty>
+    <headline>Aktif Kritik Deprem veya Kırmızı/Turuncu MeteoUYARI Bulunmuyor</headline>
+    <description>Türkiye genelinde rutin izleme sürmektedir.</description>
+  </info>""")
+
+    xml_str = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">\n'
+        f"  <identifier>{alert_id}</identifier>\n"
+        "  <sender>afetradar-tr@platform.local</sender>\n"
+        f"  <sent>{now_iso}</sent>\n"
+        "  <status>Actual</status>\n"
+        "  <msgType>Alert</msgType>\n"
+        "  <scope>Public</scope>\n"
+        + "\n".join(info_blocks)
+        + "\n</alert>\n"
+    )
+    return Response(content=xml_str, media_type="application/xml; charset=utf-8")
+
+
+async def ogc_collections(request: Request) -> JSONResponse:
+    """OGC API - Features koleksiyon dizini (QGIS / ArcGIS / AYDES / TUCBS uyumlu)."""
+    return JSONResponse({
+        "collections": [
+            {
+                "id": "depremler",
+                "title": "Türkiye Deprem Kataloğu (TUCBS Doğal Risk Bölgeleri)",
+                "description": "AFAD + Kandilli + USGS konsensüs doğrulamalı, TAMP/MMI ve HEI skorlu deprem kayıtları (EPSG:4326).",
+                "crs": ["http://www.opengis.net/def/crs/OGC/1.3/CRS84"],
+                "links": [{"rel": "items", "type": "application/geo+json", "href": "/api/ogc/collections/depremler/items"}],
+            },
+            {
+                "id": "faylar",
+                "title": "Türkiye Diri Fay Segmentleri (983 GEM/MTA Segmenti)",
+                "description": "Yüksek çözünürlüklü Türkiye diri fay hatları (EPSG:4326).",
+                "crs": ["http://www.opengis.net/def/crs/OGC/1.3/CRS84"],
+                "links": [{"rel": "items", "type": "application/geo+json", "href": "/api/ogc/collections/faylar/items"}],
+            },
+        ]
+    })
+
+
+async def ogc_depremler_items(request: Request) -> JSONResponse:
+    """OGC API - Features: Depremler koleksiyonunu standart GeoJSON FeatureCollection olarak döndürür."""
+    df = _load_deprem_df()
+    try:
+        min_mag = float(request.query_params.get("min_mag", "2.0"))
+    except ValueError:
+        min_mag = 2.0
+    try:
+        limit = max(1, min(1000, int(request.query_params.get("limit", "250"))))
+    except ValueError:
+        limit = 250
+
+    features = []
+    if not df.empty:
+        sub = df[df["buyukluk"] >= min_mag].sort_values("tarih_tr", ascending=False).head(limit)
+        for idx, rec in enumerate(_clean_records(sub), 1):
+            lat, lon = rec.get("enlem"), rec.get("boylam")
+            if lat is None or lon is None:
+                continue
+            features.append({
+                "type": "Feature",
+                "id": f"tr_eq_{idx}",
+                "geometry": {"type": "Point", "coordinates": [float(lon), float(lat)]},
+                "properties": {
+                    "tucbs_tema": "DogalRiskBolgeleri",
+                    "tarih_tr": rec.get("tarih_tr"),
+                    "il": rec.get("il"),
+                    "yer": rec.get("yer"),
+                    "buyukluk_mw": rec.get("buyukluk"),
+                    "derinlik_km": rec.get("derinlik"),
+                    "tahmini_mmi": rec.get("tahmini_mmi"),
+                    "tamp_seviye": rec.get("tamp_seviye"),
+                    "oncelik": rec.get("oncelik"),
+                    "fay_mesafesi_km": rec.get("fay_mesafesi_km"),
+                    "en_yakin_fay": rec.get("en_yakin_fay"),
+                    "kaynak": rec.get("kaynak"),
+                },
+            })
+    return JSONResponse(
+        {
+            "type": "FeatureCollection",
+            "timeStamp": datetime.now(timezone.utc).isoformat(),
+            "numberReturned": len(features),
+            "features": features,
+        },
+        media_type="application/geo+json",
+    )
+
+
+async def ogc_faylar_items(request: Request) -> JSONResponse:
+    """OGC API - Features: 983 GEM/MTA Diri Fay segmentini GeoJSON FeatureCollection olarak döndürür."""
+    fc = FAULT_DATA if isinstance(FAULT_DATA, dict) else {"type": "FeatureCollection", "features": []}
+    return JSONResponse(fc, media_type="application/geo+json")
+
+
 routes = [
     Route("/api/health", health, methods=["GET"]),
     Route("/api/depremler", depremler, methods=["GET"]),
     Route("/api/hava", hava, methods=["GET"]),
     Route("/api/konum-risk", konum_risk, methods=["GET"]),
     Route("/api/uyarilar", uyarilar, methods=["GET"]),
+    Route("/api/uyarilar.cap.xml", uyarilar_cap_xml, methods=["GET"]),
+    Route("/api/ogc/collections", ogc_collections, methods=["GET"]),
+    Route("/api/ogc/collections/depremler/items", ogc_depremler_items, methods=["GET"]),
+    Route("/api/ogc/collections/faylar/items", ogc_faylar_items, methods=["GET"]),
     Route("/api/harita/deprem", harita_deprem, methods=["GET"]),
     Route("/api/harita/hava", harita_hava, methods=["GET"]),
     Route("/api/push/register", push_register, methods=["POST", "DELETE"]),

@@ -2,10 +2,13 @@
 Proje 1 - Temel Sismolojik Motor, Çapraz Doğrulama, Fay Mesafesi ve SQLite Birim Testleri
 Çalıştırmak için: .venv/bin/python tests/test_core.py
 """
+import asyncio
+import json
 import os
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -20,7 +23,9 @@ from proje1_deprem_risk import (
     omori_artci_analizi,
 )
 from core.assistant import soruyu_yanitla
+from core.gmpe import akkar_kale_pga_pgv, tbdy_zemin_kiyaslama_tablosu
 from core.models import reasenberg_jones_artci_olasiligi
+from core.tamp import TAMP_23_GRUPLAR, senaryodan_tamp_seviyesi, tamp_aktivasyon_tablosu
 from core.weather import meteo_uyari_hesapla
 from rapor_uret import il_ozel_pdf_uret
 from db_engine import upsert_depremler, load_arsiv_depremler
@@ -140,6 +145,39 @@ class TestDepremRiskMotoru(unittest.TestCase):
         pdf_bytes = il_ozel_pdf_uret("İstanbul", df, fay_km=12.0, fay_ad="KAF Marmara Segmenti")
         self.assertTrue(pdf_bytes.startswith(b"%PDF"))
         self.assertGreater(len(pdf_bytes), 2000)
+
+    def test_akkar_kale_gmpe_ve_tbdy_zemin(self):
+        za = akkar_kale_pga_pgv(mw=6.8, r_epi_km=12.0, derinlik_km=10.0, zemin_sinifi="ZA")
+        ze = akkar_kale_pga_pgv(mw=6.8, r_epi_km=12.0, derinlik_km=10.0, zemin_sinifi="ZE")
+        self.assertGreater(ze["pga_g"], za["pga_g"])
+        self.assertGreater(ze["mmi"], za["mmi"])
+        df_z = tbdy_zemin_kiyaslama_tablosu(mw=6.5, r_epi_km=15.0)
+        self.assertEqual(len(df_z), 5)
+
+    def test_tamp_23_calisma_grubu(self):
+        self.assertEqual(len(TAMP_23_GRUPLAR), 23)
+        self.assertEqual(senaryodan_tamp_seviyesi(7.2, 8.5), "S4")
+        t_s1 = tamp_aktivasyon_tablosu("S1")
+        t_s4 = tamp_aktivasyon_tablosu("S4")
+        self.assertEqual(len(t_s4), 23)
+        self.assertEqual(int((t_s4["Durum"] == "🟢 AKTİF / SEVK").sum()), 23)
+        self.assertLess(int((t_s1["Durum"] == "🟢 AKTİF / SEVK").sum()), 23)
+
+    def test_cap_v12_xml_ve_ogc_features(self):
+        from starlette.requests import Request
+        import api
+
+        def _req(path, qs=""):
+            return Request({"type": "http", "method": "GET", "path": path, "query_string": qs.encode(), "headers": []})
+
+        cap_resp = asyncio.run(api.uyarilar_cap_xml(_req("/api/uyarilar.cap.xml")))
+        root = ET.fromstring(cap_resp.body)
+        self.assertIn("urn:oasis:names:tc:emergency:cap:1.2", root.tag)
+
+        ogc_resp = asyncio.run(api.ogc_depremler_items(_req("/api/ogc/collections/depremler/items", "limit=5")))
+        fc = json.loads(ogc_resp.body)
+        self.assertEqual(fc["type"], "FeatureCollection")
+        self.assertIsInstance(fc["features"], list)
 
 
 if __name__ == "__main__":

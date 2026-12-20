@@ -1,0 +1,41 @@
+name: CBDDO 2019/12 Güvenli Yazılım CI & Birim Testleri
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  security-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Bağımlılıkları ve güvenlik araçlarını kur
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install bandit pip-audit
+
+      - name: Python sözdizimi ve birim testleri
+        run: |
+          python -m py_compile app.py api.py rapor_uret.py bulut_arsiv_guncelle.py push_gonderici.py core/*.py views/*.py
+          python tests/test_core.py
+
+      - name: SAST — Bandit Statik Güvenlik Taraması (Yüksek/Kritik bloklar)
+        run: |
+          bandit -r core/ views/ app.py api.py rapor_uret.py bulut_arsiv_guncelle.py push_gonderici.py -ll --skip B101,B110,B112
+
+      - name: CVE — Bağımlılık Zafiyet Raporu (pip-audit)
+        continue-on-error: true
+        run: |
+          pip-audit -r requirements.txt
