@@ -83,6 +83,35 @@ st.markdown(
         .sub-header { font-size: 0.78rem !important; }
         div[data-testid="metric-container"] { padding: 8px 10px !important; }
         div[data-testid="stHorizontalBlock"] { gap: 0.4rem !important; }
+        .st-key-floating_chat_wrap { bottom: 14px !important; right: 14px !important; }
+    }
+    .st-key-floating_chat_wrap {
+        position: fixed !important;
+        bottom: 22px !important;
+        right: 24px !important;
+        z-index: 99999 !important;
+        width: auto !important;
+    }
+    .st-key-floating_chat_wrap button[data-testid="stPopoverButton"] {
+        border-radius: 999px !important;
+        background: linear-gradient(135deg, #B91C1C 0%, #0F172A 100%) !important;
+        color: #FFFFFF !important;
+        border: 2px solid #FFFFFF !important;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35) !important;
+        padding: 0.55rem 1.15rem !important;
+        font-weight: 700 !important;
+        font-size: 0.92rem !important;
+        transition: transform 0.15s ease !important;
+    }
+    .st-key-floating_chat_wrap button[data-testid="stPopoverButton"]:hover {
+        transform: scale(1.05) !important;
+    }
+    div[data-testid="stPopoverBody"] {
+        width: min(390px, 92vw) !important;
+        max-height: 75vh !important;
+        border-radius: 14px !important;
+        border: 1px solid #CBD5E1 !important;
+        box-shadow: 0 14px 38px rgba(15, 23, 42, 0.25) !important;
     }
     </style>
     """,
@@ -247,26 +276,6 @@ if st.session_state["aktif_sayfa"] != "hava":
     k4.metric("Faya Yakın (≤10 km)", f"{(df_filtre['fay_mesafesi_km'] <= 10.0).sum()}")
     k5.metric("b-Değeri (7G)", f"{b7_val:.2f} ± {b7_err:.2f}" if b7_val is not None else (f"{b_val:.2f}" if b_val else "-"))
 
-with st.expander("💬 Türkçe Afet Veri Asistanı — Canlı Veriye Soru Sor", expanded=False):
-    ornekler = [
-        "Son 7 günde en çok deprem olan 3 il?",
-        "İstanbul'da bugün hava ve AQI nasıl?",
-        "İzmir'e en yakın diri fay kaç km?",
-        "En büyük deprem hangisi?",
-    ]
-    oc = st.columns(len(ornekler))
-    for i, orn in enumerate(ornekler):
-        if oc[i].button(orn, key=f"asistan_orn_{i}", use_container_width=True):
-            st.session_state["asistan_soru"] = orn
-    soru_in = st.text_input(
-        "Sorunuzu yazın:",
-        value=st.session_state.get("asistan_soru", ""),
-        placeholder="Örn: Balıkesir'de son deprem ne zaman? / En kirli il hangisi?",
-        key="asistan_input",
-    )
-    if soru_in:
-        st.info(soruyu_yanitla(soru_in, df_ham))
-
 aktif = st.session_state["aktif_sayfa"]
 if aktif != "hava" and df_filtre.empty:
     st.warning("Seçili filtrelere uyan deprem kaydı bulunamadı.")
@@ -285,3 +294,98 @@ elif aktif == "konum":
     render_konum_view(df_ham)
 elif aktif == "tablo":
     render_rapor_view(df_filtre)
+
+# ---------------- SAĞ ALT SABİT CHATBOT BALONU (SAYFAYA ÖZEL) ----------------
+SAYFA_ASISTAN_ONERI = {
+    "harita": (
+        "🗺️ Deprem Asistanı",
+        [
+            "Son 7 günde en çok deprem olan 3 il?",
+            "En büyük deprem hangisi?",
+            "Son deprem nerede oldu?",
+        ],
+    ),
+    "hava": (
+        "🌦️ Hava & Kirlilik Asistanı",
+        [
+            "Bugün hava uyarıları nasıl?",
+            "En kirli il (AQI) hangisi?",
+            "İstanbul'da bugün hava ve AQI nasıl?",
+        ],
+    ),
+    "analiz": (
+        "📊 Analiz & Fay Asistanı",
+        [
+            "En aktif 3 diri fay hangisi?",
+            "Kritik deprem sayısı kaç?",
+            "Balıkesir özeti?",
+        ],
+    ),
+    "sismik": (
+        "🧮 Sismoloji Asistanı",
+        [
+            "En büyük deprem hangisi?",
+            "Kritik deprem sayısı kaç?",
+            "Son 7 günde en çok deprem olan 3 il?",
+        ],
+    ),
+    "konum": (
+        "📍 Konum & Fay Asistanı",
+        [
+            "İzmir'e en yakın diri fay kaç km?",
+            "İstanbul'a en yakın diri fay kaç km?",
+            "Ankara'da bugün hava ve AQI nasıl?",
+        ],
+    ),
+    "tablo": (
+        "📋 Rapor & Bülten Asistanı",
+        [
+            "Kritik deprem sayısı kaç?",
+            "En büyük deprem hangisi?",
+            "Bugün hava uyarıları nasıl?",
+        ],
+    ),
+}
+
+if "asistan_gecmis" not in st.session_state:
+    st.session_state["asistan_gecmis"] = []
+
+asistan_baslik, sayfa_ornekleri = SAYFA_ASISTAN_ONERI.get(
+    aktif, SAYFA_ASISTAN_ONERI["harita"]
+)
+
+with st.container(key="floating_chat_wrap"):
+    with st.popover("💬 Afet Asistanı"):
+        st.markdown(f"#### {asistan_baslik}")
+        st.caption("Bu sayfaya özel hızlı soruları seçebilir veya serbest Türkçe soru sorabilirsiniz.")
+
+        for i, orn in enumerate(sayfa_ornekleri):
+            if st.button(f"✨ {orn}", key=f"flt_orn_{aktif}_{i}", use_container_width=True):
+                yanit = soruyu_yanitla(orn, df_ham)
+                st.session_state["asistan_gecmis"].append(("user", orn))
+                st.session_state["asistan_gecmis"].append(("assistant", yanit))
+
+        if st.session_state["asistan_gecmis"]:
+            with st.container(height=240, border=True):
+                for rol, mesaj in st.session_state["asistan_gecmis"][-12:]:
+                    with st.chat_message(rol):
+                        st.markdown(mesaj)
+
+        with st.form("floating_chat_form", clear_on_submit=True):
+            fc1, fc2 = st.columns([3.2, 1])
+            yeni_soru = fc1.text_input(
+                "Soru",
+                placeholder="Sorunuzu yazın...",
+                label_visibility="collapsed",
+            )
+            gonder = fc2.form_submit_button("Sor", use_container_width=True, type="primary")
+            if gonder and yeni_soru.strip():
+                yanit = soruyu_yanitla(yeni_soru.strip(), df_ham)
+                st.session_state["asistan_gecmis"].append(("user", yeni_soru.strip()))
+                st.session_state["asistan_gecmis"].append(("assistant", yanit))
+                st.rerun()
+
+        if st.session_state["asistan_gecmis"]:
+            if st.button("🗑️ Sohbeti Temizle", key="flt_clear_btn", use_container_width=True):
+                st.session_state["asistan_gecmis"] = []
+                st.rerun()
