@@ -24,14 +24,16 @@ def _aqi_yukle_81il():
 
 
 def render_hava_view():
-    st.subheader("🌦️ Türkiye 81 İl Canlı Hava Durumu, MeteoUYARI & Hava Kalitesi")
+    st.subheader("🌦️ Türkiye 81 İl Hava Durumu (MeteoUYARI) & 💨 Hava Kirliliği (AQI)")
 
-    tab_meteo, tab_aqi = st.tabs([
-        "🌦️ 7 Günlük MeteoUYARI Haritası",
-        "💨 Hava Kalitesi (AQI) & Çöl Tozu",
-    ])
+    hava_mod = st.radio(
+        "Görünüm Seçimi",
+        ["🌦️ 7 Günlük MeteoUYARI & Hava Durumu", "💨 81 İl Hava Kirliliği (AQI, PM2.5, PM10 & Çöl Tozu)"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
 
-    with tab_meteo:
+    if hava_mod.startswith("🌦️"):
         st.caption(
             "AFAD ve Meteoroloji Genel Müdürlüğü (MGM) 4 kademeli MeteoAlarm/MeteoUYARI "
             "renk standartlarına (Yeşil · Sarı · Turuncu · Kırmızı) göre 81 ilin 7 günlük risk haritası."
@@ -125,30 +127,52 @@ def render_hava_view():
                 unsafe_allow_html=True,
             )
 
-    with tab_aqi:
-        st.markdown("#### 💨 81 İl Canlı Hava Kalitesi (Avrupa AQI) ve Çöl Tozu Taşınımı")
-        st.caption("Open-Meteo Air Quality (Copernicus CAMS) üzerinden 81 ilin anlık Avrupa AQI, PM2.5, PM10 ve Sahra/çöl tozu konsantrasyonu.")
-        if st.button("🔄 Hava Kalitesini Yenile"):
+    else:
+        st.markdown("#### 💨 81 İl Canlı Hava Kirliliği (Avrupa AQI, PM2.5, PM10) ve Çöl Tozu")
+        st.caption("Open-Meteo Air Quality (Copernicus CAMS) üzerinden 81 ilin anlık hava kirliliği indeksi, partikül madde (PM2.5/PM10) ve Sahra/çöl tozu verileri.")
+        if st.button("🔄 Hava Kirliliği Verisini Yenile"):
             _aqi_yukle_81il.clear()
-        with st.spinner("81 il hava kalitesi ve toz verileri çekiliyor..."):
+        with st.spinner("81 il hava kirliliği ve toz verileri çekiliyor..."):
             try:
                 df_aqi = _aqi_yukle_81il()
             except Exception as exc:
-                st.error(f"Hava kalitesi verisi alınamadı: {exc}")
+                st.error(f"Hava kirliliği verisi alınamadı: {exc}")
                 df_aqi = pd.DataFrame()
         if not df_aqi.empty:
             a1, a2, a3, a4 = st.columns(4)
-            a1.metric("En Yüksek AQI", f"{df_aqi['aqi'].max():.0f}", str(df_aqi.iloc[0]["il"]))
+            a1.metric("En Kirli İl (AQI)", f"{df_aqi['aqi'].max():.0f}", str(df_aqi.iloc[0]["il"]))
             a2.metric("Maks. PM10", f"{df_aqi['pm10'].max():.1f} µg/m³")
-            a3.metric("Maks. Çöl Tozu", f"{df_aqi['toz_ug_m3'].max():.1f} µg/m³")
+            a3.metric("Maks. PM2.5", f"{df_aqi['pm2_5'].max():.1f} µg/m³")
             a4.metric("Hassas / Kötü İl (AQI≥60)", f"{int((df_aqi['aqi'] >= 60).sum())} İl")
 
             m_aqi = il_koroplet_haritasi(
-                df_aqi, "aqi", "seviye", "Hava Kalitesi (EAQI)",
+                df_aqi, "aqi", "seviye", "Hava Kirliliği (EAQI)",
                 lambda r: f"AQI: {r['aqi']:.0f} | PM2.5: {r['pm2_5']} | PM10: {r['pm10']} | Toz: {r['toz_ug_m3']} µg/m³",
             )
             if m_aqi:
                 st_folium(m_aqi, use_container_width=True, height=460, returned_objects=[])
+
+            ac_l, ac_r = st.columns(2)
+            with ac_l:
+                top_aqi = df_aqi.sort_values("aqi", ascending=False).head(12)
+                fig_aqi = px.bar(
+                    top_aqi, x="aqi", y="il", orientation="h", color="aqi",
+                    color_continuous_scale="YlOrRd",
+                    title="🏭 Hava Kirliliği En Yüksek 12 İl (Avrupa AQI)",
+                    labels={"aqi": "Avrupa AQI", "il": "İl"},
+                )
+                fig_aqi.update_layout(yaxis={"categoryorder": "total ascending"}, height=360)
+                st.plotly_chart(fig_aqi, use_container_width=True)
+            with ac_r:
+                top_pm = df_aqi.sort_values("pm10", ascending=False).head(12)
+                fig_pm = px.bar(
+                    top_pm, x="pm10", y="il", orientation="h", color="toz_ug_m3",
+                    color_continuous_scale="Oranges",
+                    title="🌫️ PM10 & Çöl Tozu En Yüksek 12 İl (µg/m³)",
+                    labels={"pm10": "PM10 (µg/m³)", "il": "İl", "toz_ug_m3": "Çöl Tozu"},
+                )
+                fig_pm.update_layout(yaxis={"categoryorder": "total ascending"}, height=360)
+                st.plotly_chart(fig_pm, use_container_width=True)
 
             st.dataframe(
                 df_aqi.rename(columns={

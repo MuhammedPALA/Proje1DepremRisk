@@ -5,15 +5,85 @@ import folium
 import streamlit as st
 from streamlit_folium import st_folium
 
-from core.geo import FAULT_DATA
-from core.hazards import fetch_acil_altyapi_overpass
+from core.geo import FAULT_DATA, en_yakin_fay_bul
+from core.hazards import fetch_acil_altyapi_overpass, fetch_hava_kalitesi_81il
 from core.maps import renk_getir
 from core.models import konum_risk_karnesi, deprem_senaryo_simulasyonu
+from core.weather import il_merkezleri_getir, fetch_turkiye_hava_durumu
+from rapor_uret import il_ozel_pdf_uret
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def _cached_acil_altyapi(lat_r: float, lon_r: float, yaricap_m: int) -> pd.DataFrame:
     return fetch_acil_altyapi_overpass(lat_r, lon_r, yaricap_m=yaricap_m)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _cached_hava_ve_aqi():
+    df_h = fetch_turkiye_hava_durumu(gun_index=0)
+    df_a = fetch_hava_kalitesi_81il()
+    return df_h, df_a
+
+
+def _render_il_afet_karnesi(df_ham: pd.DataFrame):
+    st.markdown("### 🏙️ 81 İl Tek Ekran Çoklu Afet Karnesi & İl Özel PDF Raporu")
+    st.caption("Herhangi bir ili seçin; o ilin deprem geçmişi, en yakın GEM/MTA diri fayı, anlık MeteoUYARI hava durumu, Hava Kirliliği (AQI) ve acil altyapısı tek ekranda birleşsin.")
+
+    merkezler = il_merkezleri_getir()
+    iller_81 = sorted(merkezler["il"].tolist()) if not merkezler.empty else sorted(df_ham["il"].dropna().unique().tolist())
+    secili_il = st.selectbox("📍 İl Seçin (81 İl)", iller_81, index=iller_81.index("İstanbul") if "İstanbul" in iller_81 else 0)
+
+    il_row = merkezler[merkezler["il"] == secili_il]
+    il_lat = float(il_row.iloc[0]["enlem"]) if not il_row.empty else 39.0
+    il_lon = float(il_row.iloc[0]["boylam"]) if not il_row.empty else 35.0
+    fay_km, fay_ad = en_yakin_fay_bul(il_lat, il_lon)
+
+    df_il = df_ham[df_ham["il"] == secili_il].copy()
+    hava_row, aqi_row = None, None
+    try:
+        df_h, df_a = _cached_hava_ve_aqi()
+        if df_h is not None and not df_h.empty:
+            sub_h = df_h[df_h["il"] == secili_il]
+            if not sub_h.empty:
+                hava_row = sub_h.iloc[0].to_dict()
+        if df_a is not None and not df_a.empty:
+            sub_a = df_a[df_a["il"] == secili_il]
+            if not sub_a.empty:
+                aqi_row = sub_a.iloc[0].to_dict()
+    except Exception:
+        pass
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric("🌋 Kayıtlı Deprem", f"{len(df_il)}")
+    c2.metric("📈 Maks. Büyüklük", f"{df_il['buyukluk'].max():.1f} M" if not df_il.empty else "-")
+    c3.metric("🧭 En Yakın Diri Fay", f"{fay_km} km", fay_ad[:24])
+    c4.metric(
+        "🌦️ MeteoUYARI",
+        hava_row["uyari_kodu"] if hava_row else "-",
+        f"{hava_row['sicaklik_c']}°C · {hava_row['hamle_kmh']} km/s" if hava_row else "",
+    )
+    c5.metric(
+        "💨 Hava Kirliliği",
+        f"AQI {aqi_row['aqi']:.0f}" if aqi_row else "-",
+        f"{aqi_row['seviye']} · PM10: {aqi_row['pm10']}" if aqi_row else "",
+    )
+
+    pdf_bytes = il_ozel_pdf_uret(secili_il, df_ham, fay_km=fay_km, fay_ad=fay_ad, hava_row=hava_row, aqi_row=aqi_row)
+    st.download_button(
+        label=f"📄 {secili_il} — İl Özel Çoklu Afet Risk Karnesi (PDF İndir)",
+        data=pdf_bytes,
+        file_name=f"{secili_il}_Afet_Risk_Karnesi.pdf",
+        mime="application/pdf",
+        type="primary",
+        use_container_width=True,
+    )
+
+    if not df_il.empty:
+        st.markdown(f"#### 📋 {secili_il} — Son Deprem Kayıtları")
+        cols = [c for c in ["tarih_tr", "yer", "buyukluk", "derinlik", "tahmini_mmi", "fay_mesafesi_km", "oncelik", "kaynak"] if c in df_il.columns]
+        st.dataframe(df_il.sort_values("tarih_tr", ascending=False)[cols].head(25), use_container_width=True, height=280, hide_index=True)
+    else:
+        st.info(f"{secili_il} ilinde mevcut katalog penceresinde kayıtlı deprem bulunmamaktadır.")
 
 
 SEHIR_KOORD = {
@@ -34,8 +104,18 @@ SEHIR_KOORD = {
 
 
 def render_konum_view(df_ham: pd.DataFrame):
-    st.subheader("📍 Konum Bazlı Deprem Risk Karnesi & Senaryo Simülatörü")
-    st.caption("Bir şehir seçin veya harita üzerinde herhangi bir noktaya tek tıkla basarak diri fay mesafesini ve yerel risk karnesini anında hesaplayın.")
+    st.subheader("📍 Konum Risk Karnesi, 81 İl Afet Profili & Senaryo Simülatörü")
+    konum_mod = st.radio(
+        "Konum Modu",
+        ["📍 Nokta / Harita Tıklaması & Acil Altyapı", "🏙️ 81 İl Tek Ekran Afet Karnesi + İl Özel PDF"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
+    if konum_mod.startswith("🏙️"):
+        _render_il_afet_karnesi(df_ham)
+        return
+
+    st.caption("Bir şehir seçin veya harita üzerinde herhangi bir noktaya tek tıkla basarak diri fay mesafesini, acil tesisleri ve yerel risk karnesini anında hesaplayın.")
 
     if "konum_tik_lat" not in st.session_state:
         st.session_state["konum_tik_lat"] = 41.0082

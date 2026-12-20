@@ -7,6 +7,7 @@ Kullanım: .venv/bin/python rapor_uret.py
   - outputs/Haftalik_Deprem_Bulteni.pdf (Çok sayfalı kurumsal PDF bülteni)
   - outputs/Haftalik_Deprem_Bulteni.html (Yazdırılabilir/paylaşılabilir HTML bülteni)
 """
+import io
 import os
 os.environ["MPLCONFIGDIR"] = "/tmp/matplotlib"
 from datetime import datetime
@@ -332,6 +333,99 @@ def rapor_olustur(
     print(f"PDF bülteni oluşturuldu: {pdf_path}")
     print(f"HTML bülteni oluşturuldu: {html_path}")
     return pdf_path, html_path
+
+
+def il_ozel_pdf_uret(
+    il_adi: str,
+    df_ham: pd.DataFrame,
+    fay_km: float = 0.0,
+    fay_ad: str = "-",
+    hava_row: dict | None = None,
+    aqi_row: dict | None = None,
+) -> bytes:
+    """Seçili tek bir il için kurumsal 1 sayfalık A4 Yatay Çoklu Afet Risk Karnesi PDF'i (bytes) üretir."""
+    tarih_damgasi = datetime.now().strftime("%d.%m.%Y %H:%M")
+    df_il = df_ham[df_ham["il"] == il_adi].copy() if (df_ham is not None and not df_ham.empty) else pd.DataFrame()
+    toplam = len(df_il)
+    max_m = float(df_il["buyukluk"].max()) if toplam > 0 else 0.0
+    kritik = int((df_il["oncelik"] == "Kritik").sum()) if (toplam > 0 and "oncelik" in df_il.columns) else 0
+
+    hava_etiket = f"{hava_row.get('uyari_kodu', 'Yeşil')} ({hava_row.get('sicaklik_c', '-')}°C)" if hava_row else "Veri Yok"
+    aqi_etiket = f"AQI {float(aqi_row.get('aqi', 0)):.0f} ({aqi_row.get('seviye', '-')})" if aqi_row else "Veri Yok"
+
+    plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial", "Helvetica"]
+    buf = io.BytesIO()
+    with PdfPages(buf) as pdf:
+        fig = plt.figure(figsize=(11.69, 8.27), facecolor="white")
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.axis("off")
+
+        ax.add_patch(plt.Rectangle((0, 0.85), 1, 0.15, color="#0F172A", transform=ax.transAxes))
+        ax.text(0.04, 0.935, f"{il_adi.upper()} — İL ÖZEL ÇOKLU AFET RİSK KARNESİ",
+                fontsize=20, weight="bold", color="white", va="center")
+        ax.text(0.04, 0.885, f"AFAD + Kandilli + USGS + GEM/MTA Diri Fay + Open-Meteo MeteoUYARI & AQI  |  Rapor: {tarih_damgasi}",
+                fontsize=10, color="#CBD5E1", va="center")
+
+        kpis = [
+            ("Kayıtlı Deprem", f"{toplam}", "#1E3A8A"),
+            ("Maks. Büyüklük", f"{max_m:.1f} M" if toplam > 0 else "-", "#B91C1C"),
+            ("Kritik (S2-S4)", f"{kritik}", "#DC2626"),
+            ("En Yakın Diri Fay", f"{fay_km:.1f} km", "#D97706"),
+            ("Hava & AQI", f"{hava_etiket}", "#0F766E"),
+        ]
+        box_w = 0.172
+        for idx, (lbl, val, col) in enumerate(kpis):
+            x0 = 0.04 + idx * 0.188
+            ax.add_patch(plt.Rectangle((x0, 0.69), box_w, 0.12, facecolor="#F8FAFC", edgecolor="#CBD5E1", lw=1.2))
+            ax.text(x0 + box_w / 2, 0.77, val, fontsize=14.5 if idx == 4 else 17, weight="bold", color=col, ha="center", va="center")
+            ax.text(x0 + box_w / 2, 0.72, lbl, fontsize=8.5, color="#475569", ha="center", va="center")
+
+        ozet_satir = f"En Yakın Fay Hattı: {fay_ad} ({fay_km:.1f} km)   |   Hava Kirliliği: {aqi_etiket}"
+        if hava_row:
+            ozet_satir += f"   |   Rüzgar Hamlesi: {hava_row.get('hamle_kmh', '-')} km/s   |   24s Yağış: {hava_row.get('yagis_24s_mm', '-')} mm"
+        ax.text(0.04, 0.64, ozet_satir, fontsize=10, weight="bold", color="#1E293B")
+
+        ax.text(0.04, 0.59, f"{il_adi} — En Önemli / Güncel Deprem Kayıtları (İlk 12)", fontsize=12, weight="bold", color="#0F172A")
+        if not df_il.empty:
+            top_il = df_il.sort_values(["buyukluk", "tarih_tr"], ascending=False).head(12)
+            rows = []
+            for _, r in top_il.iterrows():
+                rows.append([
+                    str(r.get("tarih_tr", ""))[:16],
+                    str(r.get("yer", ""))[:32],
+                    f"{float(r['buyukluk']):.1f} M",
+                    f"{float(r.get('derinlik', 0)):.1f} km",
+                    f"{float(r.get('fay_mesafesi_km', 0)):.1f} km",
+                    str(r.get("oncelik", "-")),
+                    str(r.get("kaynak", "-")),
+                ])
+            tbl = ax.table(
+                cellText=rows,
+                colLabels=["Tarih (TSİ)", "Yer", "Büyüklük", "Derinlik", "Fay Uz.", "Öncelik", "Kaynak"],
+                loc="center",
+                bbox=[0.04, 0.11, 0.92, 0.45],
+            )
+            tbl.auto_set_font_size(False)
+            tbl.set_fontsize(8.5)
+            for (ri, ci), cell in tbl.get_celld().items():
+                if ri == 0:
+                    cell.set_facecolor("#1E293B")
+                    cell.set_text_props(color="white", weight="bold")
+                elif ri % 2 == 0:
+                    cell.set_facecolor("#F8FAFC")
+        else:
+            ax.text(0.04, 0.45, f"{il_adi} ilinde mevcut katalog penceresinde kayıtlı deprem bulunmamaktadır.", fontsize=11, color="#475569")
+
+        ax.text(
+            0.04, 0.04,
+            "Not: Bu karne bilgilendirme amaçlıdır. Acil durumlarda AFAD, MGM ve Valilik resmi duyuruları esas alınmalıdır.",
+            fontsize=8.5, color="#64748B", style="italic",
+        )
+        pdf.savefig(fig)
+        plt.close(fig)
+
+    buf.seek(0)
+    return buf.getvalue()
 
 
 if __name__ == "__main__":

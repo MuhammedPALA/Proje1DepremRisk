@@ -13,6 +13,7 @@ os.chdir(_APP_DIR)
 import pandas as pd
 import streamlit as st
 
+from core.assistant import soruyu_yanitla
 from core.fetcher import (
     fetch_afad_recent,
     fetch_afad_history,
@@ -245,6 +246,26 @@ if st.session_state["aktif_sayfa"] != "hava":
     k3.metric("Kritik (S2–S4)", f"{(df_filtre['oncelik'] == 'Kritik').sum()}")
     k4.metric("Faya Yakın (≤10 km)", f"{(df_filtre['fay_mesafesi_km'] <= 10.0).sum()}")
     k5.metric("b-Değeri (7G)", f"{b7_val:.2f} ± {b7_err:.2f}" if b7_val is not None else (f"{b_val:.2f}" if b_val else "-"))
+
+with st.expander("💬 Türkçe Afet Veri Asistanı — Canlı Veriye Soru Sor", expanded=False):
+    ornekler = [
+        "Son 7 günde en çok deprem olan 3 il?",
+        "İstanbul'da bugün hava ve AQI nasıl?",
+        "İzmir'e en yakın diri fay kaç km?",
+        "En büyük deprem hangisi?",
+    ]
+    oc = st.columns(len(ornekler))
+    for i, orn in enumerate(ornekler):
+        if oc[i].button(orn, key=f"asistan_orn_{i}", use_container_width=True):
+            st.session_state["asistan_soru"] = orn
+    soru_in = st.text_input(
+        "Sorunuzu yazın:",
+        value=st.session_state.get("asistan_soru", ""),
+        placeholder="Örn: Balıkesir'de son deprem ne zaman? / En kirli il hangisi?",
+        key="asistan_input",
+    )
+    if soru_in:
+        st.info(soruyu_yanitla(soru_in, df_ham))
 
 aktif = st.session_state["aktif_sayfa"]
 if aktif != "hava" and df_filtre.empty:

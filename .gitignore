@@ -14,6 +14,8 @@ __pycache__/
 
 # Çalışma zamanı logları ve geçici çıktılar
 outputs/streamlit.log
+outputs/api.log
+outputs/expo_web.log
 outputs/deprem_risk_haritasi_canli.html
 outputs/Haftalik_Deprem_Bulteni.pdf
 outputs/Haftalik_Deprem_Bulteni.html

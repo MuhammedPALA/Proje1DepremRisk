@@ -17,11 +17,13 @@
 
 * **📡 3 Kurumlu Çapraz Doğrulama (Konsensüs) & Otomatik Canlı Senkronizasyon:** AFAD (7 gün $M \ge 2.0$ + 12 ay $M \ge 3.0$), Kandilli ($M \ge 2.0$) ve USGS (12 ay $M \ge 3.0$) verilerini kronolojik olarak tekilleştirir; sayfa açıldığında 5 dakikalık akıllı önbellekle otomatik güncellenir.
 * **☁️ Kalıcı Bulut Arşivi (GitHub Actions):** `.github/workflows/daily_sync.yml` her 6 saatte bir `bulut_arsiv_guncelle.py` betiğini çalıştırarak yeni kayıtları `data/temiz_deprem_verisi.csv` ile birleştirip depoya işler; Streamlit Cloud yeniden başlasa dahi tarihsel arşiv sıfırlanmaz.
-* **🌦️ 7 Günlük 81 İl AFAD / MGM MeteoUYARI Haritası:** Varsayılan olarak **Bugün** seçili gün seçici ile önümüzdeki 7 gün için 81 ilin meteorolojik risklerini resmi 4 renkli sistemde (`Yeşil`, `Sarı`, `Turuncu`, `Kırmızı`) haritalar.
-* **🧪 AFAD Çoklu Afet Demo Laboratuvarı:** Hava Kalitesi & Çöl Tozu (PM2.5 / PM10 / EAQI), Sel & Heyelan Riski, Orman Yangını Hava Riski ve OSM Overpass Acil Altyapı (hastane, itfaiye, toplanma alanları) ekranlarını tek çatı altında sunar.
+* **🌦️ 7 Günlük 81 İl MeteoUYARI & 💨 Hava Kirliliği (AQI):** Varsayılan olarak **Bugün** seçili gün seçici ile 7 günlük resmi 4 renkli (`Yeşil`, `Sarı`, `Turuncu`, `Kırmızı`) hava haritası + aynı sekmede 81 il canlı **Avrupa AQI, PM2.5, PM10 ve Çöl Tozu** kirlilik haritası.
+* **🏙️ 81 İl Tek Ekran Afet Karnesi & İl Özel PDF:** Herhangi bir il için deprem, diri fay, MeteoUYARI ve hava kirliliği özetini tek ekranda gösterir ve tek tıkla **İl Özel A4 PDF Risk Karnesi** üretir.
+* **🏥 Acil Altyapı & 🧭 Günlük Yönetici Brifingi:** Haritada tıklanan noktanın çevresindeki en yakın **Hastane, İtfaiye ve Toplanma Alanlarını** (Overpass + hızlı Photon OSM yedekli) haritada gösterir; ana sayfa üstünde günlük çoklu afet brifingi sunar.
+* **🤖 İleri Sismolojik Modeller & 5 Yıllık Kıyaslama:** Homojen Gutenberg-Richter ($b$-değeri), DBSCAN Deprem Fırtınası, Omori-Utsu, **Reasenberg-Jones (1989) 24s / 7g / 30g Artçı Olasılık Modeli** ve **USGS 5 Yıllık ($M \ge 4.0$) Uzun Dönem Tarihsel Kıyaslama**.
+* **💬 Türkçe Afet Veri Asistanı (`core/assistant.py`):** API anahtarı gerektirmeden canlı deprem, fay, hava ve AQI verilerine doğal Türkçe sorularla anında yanıt verir.
 * **🗺️ Koordinat Tabanlı İl Tespiti & 983 GEM/MTA Diri Fay:** Point-in-Polygon il tanıma ve bounding-box hızlandırmalı en yakın diri fay mesafesi (km) hesabı.
 * **🚨 Kurumsal Mutlak Risk Modeli (TAMP & MMI) & HEI:** Fiziksel odak derinliği, fay yakınlığı ve tahmini merkez üssü şiddetine ($I_0$ MMI) dayalı 4 kademeli sınıflandırma + TÜİK nüfus yoğunluğu ağırlıklı İnsani Maruziyet Endeksi.
-* **🧮 İleri Sismolojik Modeller:** Homojen Gutenberg-Richter ($b$-değeri, 12ay $M_c=3.0$ & 7g $M_c=2.0$), DBSCAN Deprem Fırtınası Kümeleme, Omori-Utsu Artçı Azalım Eğrisi, Sismik Anomali Skoru ve Zaman Animasyonu.
 * **📍 Tek Tıkla Konum Risk Karnesi & Senaryo Simülatörü:** Haritada tıklanan noktanın diri faya uzaklığını ve $5.5\text{--}7.5\text{ M}$ kırılma senaryolarını anında hesaplar.
 * **📱 Mobil UX & JSON REST API (`api.py`):** Responsive mobil arayüz + Flutter / React Native / PWA mobil uygulamalarının ve anlık push bildirimlerinin doğrudan tüketebileceği Starlette/Uvicorn JSON API.
 * **📄 Çoklu Afet PDF & HTML Bülteni:** Deprem KPI'ları + 81 il MeteoUYARI özet sayfasını içeren çok sayfalı A4 PDF ve paylaşılabilir HTML bülteni.

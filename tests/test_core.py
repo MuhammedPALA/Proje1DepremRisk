@@ -19,8 +19,10 @@ from proje1_deprem_risk import (
     sismik_anomali_hesapla,
     omori_artci_analizi,
 )
+from core.assistant import soruyu_yanitla
 from core.models import reasenberg_jones_artci_olasiligi
 from core.weather import meteo_uyari_hesapla
+from rapor_uret import il_ozel_pdf_uret
 from db_engine import upsert_depremler, load_arsiv_depremler
 
 
@@ -113,6 +115,26 @@ class TestDepremRiskMotoru(unittest.TestCase):
         p_m6 = float(df[df["m_val"] == 6.0]["7 Gün Olasılık (%)"].iloc[0])
         self.assertGreater(p_m4, p_m6)
         self.assertGreater(p_m4, 90.0)
+
+    def test_turkce_veri_asistani(self):
+        df = pd.DataFrame([
+            {"il": "Balıkesir", "yer": "Sındırgı", "buyukluk": 4.4, "derinlik": 8.0, "tarih_tr": "2026-12-19 10:00:00", "fay_mesafesi_km": 4.2, "oncelik": "Yüksek", "kaynak": "AFAD"},
+            {"il": "İzmir", "yer": "Urla", "buyukluk": 3.2, "derinlik": 11.0, "tarih_tr": "2026-12-18 09:00:00", "fay_mesafesi_km": 7.5, "oncelik": "Orta", "kaynak": "AFAD"},
+        ])
+        ans_max = soruyu_yanitla("En büyük deprem hangisi?", df)
+        self.assertIn("Balıkesir", ans_max)
+        self.assertIn("4.4", ans_max)
+        ans_fay = soruyu_yanitla("İzmir'e en yakın diri fay kaç km?", df)
+        self.assertIn("İzmir", ans_fay)
+        self.assertIn("km", ans_fay)
+
+    def test_il_ozel_pdf_uret(self):
+        df = pd.DataFrame([
+            {"il": "İstanbul", "yer": "Silivri", "buyukluk": 3.8, "derinlik": 10.0, "tarih_tr": "2026-12-19 11:00:00", "fay_mesafesi_km": 12.0, "oncelik": "Orta", "kaynak": "AFAD"},
+        ])
+        pdf_bytes = il_ozel_pdf_uret("İstanbul", df, fay_km=12.0, fay_ad="KAF Marmara Segmenti")
+        self.assertTrue(pdf_bytes.startswith(b"%PDF"))
+        self.assertGreater(len(pdf_bytes), 2000)
 
 
 if __name__ == "__main__":
