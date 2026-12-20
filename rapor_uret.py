@@ -9,7 +9,8 @@ Kullanım: .venv/bin/python rapor_uret.py
 """
 import io
 import os
-os.environ["MPLCONFIGDIR"] = "/tmp/matplotlib"
+import tempfile
+os.environ.setdefault("MPLCONFIGDIR", os.path.join(tempfile.gettempdir(), "matplotlib"))
 from datetime import datetime
 import pandas as pd
 import numpy as np

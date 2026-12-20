@@ -11,7 +11,8 @@ Referans Olaylar (AFAD-TADAS Resmî İvmeölçer Kayıtları & Gerçekleşen Art
 """
 import io
 import os
-os.environ["MPLCONFIGDIR"] = "/tmp/matplotlib"
+import tempfile
+os.environ.setdefault("MPLCONFIGDIR", os.path.join(tempfile.gettempdir(), "matplotlib"))
 import math
 from datetime import datetime
 import numpy as np

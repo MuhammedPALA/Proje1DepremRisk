@@ -7,3 +7,5 @@ folium>=0.14.0
 streamlit>=1.30.0
 streamlit-folium>=0.18.0
 plotly>=5.18.0
+starlette>=0.37.0
+uvicorn>=0.29.0

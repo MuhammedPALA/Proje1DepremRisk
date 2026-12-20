@@ -606,5 +606,6 @@ app = Starlette(debug=False, routes=routes, middleware=middleware)
 
 if __name__ == "__main__":
     import uvicorn
+    host = os.environ.get("API_HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
-    uvicorn.run("api:app", host="0.0.0.0", port=port, reload=False)
+    uvicorn.run("api:app", host=host, port=port, reload=False)
