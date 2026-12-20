@@ -105,6 +105,55 @@ def fetch_usgs_history(months=12, minmag=3.0):
     return df
 
 
+def fetch_emsc_recent(days: int = 14, minmag: float = 2.0) -> pd.DataFrame:
+    """EMSC (Avrupa-Akdeniz Sismoloji Merkezi — SeismicPortal FDSN) canlı Türkiye depremlerini çeker."""
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(days=int(days))
+    url = "https://www.seismicportal.eu/fdsnws/event/1/query"
+    params = {
+        "format": "json",
+        "start": start.strftime("%Y-%m-%dT%H:%M:%S"),
+        "end": end.strftime("%Y-%m-%dT%H:%M:%S"),
+        "minmag": float(minmag),
+        "minlat": 35.0,
+        "maxlat": 42.5,
+        "minlon": 26.0,
+        "maxlon": 45.0,
+        "limit": 2000,
+    }
+    try:
+        print(f"EMSC (Son {days} gün, M>={minmag}): {params['start']} -> {params['end']} çekiliyor...")
+    except OSError:
+        pass
+    r = requests.get(url, params=params, timeout=30)
+    r.raise_for_status()
+    feats = r.json().get("features", [])
+    try:
+        print(f"EMSC ham kayıt: {len(feats)}")
+    except OSError:
+        pass
+    rows = []
+    for f in feats:
+        p = f.get("properties", {})
+        g = f.get("geometry", {})
+        coords = g.get("coordinates", [None, None, None])
+        raw_depth = p.get("depth")
+        if raw_depth is None and len(coords) > 2 and coords[2] is not None:
+            raw_depth = abs(float(coords[2]))
+        rows.append({
+            "date": p.get("time"),
+            "magnitude": p.get("mag"),
+            "latitude": p.get("lat", coords[1] if len(coords) > 1 else None),
+            "longitude": p.get("lon", coords[0] if len(coords) > 0 else None),
+            "depth": abs(float(raw_depth)) if raw_depth is not None else 10.0,
+            "location": p.get("flynn_region", ""),
+            "province": "",
+        })
+    df = pd.DataFrame(rows)
+    df["kaynak"] = "EMSC"
+    return df
+
+
 def fetch_usgs_tarihsel_5yil(yil_sayisi: int = 5, minmag: float = 4.0) -> pd.DataFrame:
     """USGS FDSN üzerinden son N yılın (varsayılan 5 yıl) M >= 4.0 Türkiye tarihsel kataloğunu çeker."""
     ham = fetch_usgs_history(months=int(yil_sayisi) * 12, minmag=float(minmag))
@@ -220,8 +269,8 @@ def tekillestir(df):
     if df.empty:
         return df
     df = df.copy()
-    priority_map = {"AFAD": 0, "Kandilli": 1, "USGS": 2}
-    df["kaynak_oncelik"] = df["kaynak"].map(lambda x: priority_map.get(x, 3))
+    priority_map = {"AFAD": 0, "Kandilli": 1, "EMSC": 2, "USGS": 3}
+    df["kaynak_oncelik"] = df["kaynak"].map(lambda x: priority_map.get(x, 4))
     df = df.sort_values(["tarih", "kaynak_oncelik"]).reset_index(drop=True)
 
     n = len(df)

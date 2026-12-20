@@ -10,6 +10,7 @@ from core.fetcher import (
     fetch_afad_recent,
     fetch_afad_history,
     fetch_kandilli,
+    fetch_emsc_recent,
     fetch_usgs_history,
     clean_df,
     tekillestir,
@@ -42,6 +43,7 @@ def arsivi_guncelle():
         ("AFAD 7g", fetch_afad_recent, {"days": 7, "minmag": 2.0}),
         ("AFAD 12ay", fetch_afad_history, {"months": 12, "minmag": 3.0}),
         ("Kandilli", fetch_kandilli, {"minmag": 2.0}),
+        ("EMSC 14g", fetch_emsc_recent, {"days": 14, "minmag": 2.0}),
         ("USGS 12ay", fetch_usgs_history, {"months": 12, "minmag": 3.0}),
     ]:
         try:

@@ -18,6 +18,7 @@ from core.fetcher import (
     fetch_afad_recent,
     fetch_afad_history,
     fetch_kandilli,
+    fetch_emsc_recent,
     fetch_usgs_history,
     clean_df,
     tekillestir,
@@ -119,9 +120,9 @@ st.markdown(
 )
 
 
-@st.cache_data(ttl=300, show_spinner="AFAD, Kandilli ve USGS canlı verileri kontrol ediliyor...")
+@st.cache_data(ttl=300, show_spinner="AFAD, Kandilli, EMSC ve USGS canlı verileri kontrol ediliyor...")
 def canli_deprem_verisi_cek():
-    """Sayfa açıldığında ve her 5 dakikada bir AFAD+Kandilli+USGS'ten canlı veri çeker ve kalıcı CSV arşiviyle birleştirir."""
+    """Sayfa açıldığında ve her 5 dakikada bir AFAD+Kandilli+EMSC+USGS'ten canlı veri çeker ve kalıcı CSV arşiviyle birleştirir."""
     csv_path = "data/temiz_deprem_verisi.csv"
     guncelleme_zamani = pd.Timestamp.now(tz="Europe/Istanbul").strftime("%d.%m.%Y %H:%M TSİ")
     dfs = []
@@ -142,6 +143,7 @@ def canli_deprem_verisi_cek():
         (fetch_afad_recent, {"days": 7, "minmag": 2.0}),
         (fetch_afad_history, {"months": 12, "minmag": 3.0}),
         (fetch_kandilli, {"minmag": 2.0}),
+        (fetch_emsc_recent, {"days": 14, "minmag": 2.0}),
         (fetch_usgs_history, {"months": 12, "minmag": 3.0}),
     ]:
         try:
@@ -244,7 +246,7 @@ if secili_il != "Tümü":
 
 # ---------------- ANA BAŞLIK & MOBİL UYUMLU ÜST MENÜ ----------------
 st.markdown('<div class="main-header">🌋 Türkiye Çoklu Afet ve Deprem Risk Paneli</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">AFAD + Kandilli + USGS | 983 GEM/MTA Diri Fay | TAMP/MMI, 7G MeteoUYARI & Hava Kalitesi</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">AFAD + Kandilli + EMSC + USGS (4 Kurum Konsensüs) | 983 GEM/MTA Diri Fay | TBDY-2018, TAMP & 7G MeteoUYARI</div>', unsafe_allow_html=True)
 
 SAYFALAR = [
     ("harita", "🗺️ Deprem"),

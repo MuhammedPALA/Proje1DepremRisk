@@ -200,6 +200,20 @@ class TestDepremRiskMotoru(unittest.TestCase):
         pdf_b = backtest_pdf_uret(pdf_path=None)
         self.assertTrue(pdf_b.startswith(b"%PDF"))
 
+    def test_4_kurum_emsc_konsensus(self):
+        t0 = pd.Timestamp("2026-12-20 12:00:00", tz="UTC")
+        df = pd.DataFrame([
+            {"tarih": t0, "buyukluk": 4.2, "enlem": 39.20, "boylam": 28.18, "kaynak": "AFAD"},
+            {"tarih": t0 + pd.Timedelta(seconds=10), "buyukluk": 4.3, "enlem": 39.21, "boylam": 28.19, "kaynak": "Kandilli"},
+            {"tarih": t0 + pd.Timedelta(seconds=15), "buyukluk": 4.1, "enlem": 39.20, "boylam": 28.17, "kaynak": "EMSC"},
+            {"tarih": t0 + pd.Timedelta(seconds=22), "buyukluk": 4.2, "enlem": 39.22, "boylam": 28.18, "kaynak": "USGS"},
+        ])
+        res = tekillestir(df)
+        self.assertEqual(len(res), 1)
+        self.assertEqual(res.iloc[0]["kaynak"], "AFAD")
+        self.assertEqual(int(res.iloc[0]["konsensus_kurum_sayisi"]), 4)
+        self.assertIn("EMSC", res.iloc[0]["konsensus_kaynaklar"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -95,7 +95,11 @@ def render_analiz_view(df_filtre: pd.DataFrame):
         st.plotly_chart(fig_fay, use_container_width=True)
 
     with col4:
-        fig_kaynak = px.pie(df_filtre, names="kaynak", hole=0.45, title="Veri Kaynağı Dağılımı (AFAD / Kandilli / USGS)", color_discrete_map={"AFAD": "#3498DB", "Kandilli": "#E67E22", "USGS": "#9B59B6"})
+        fig_kaynak = px.pie(
+            df_filtre, names="kaynak", hole=0.45,
+            title="4 Kurum Veri Kaynağı Dağılımı (AFAD / Kandilli / EMSC / USGS)",
+            color_discrete_map={"AFAD": "#3498DB", "Kandilli": "#E67E22", "EMSC": "#16A34A", "USGS": "#9B59B6"},
+        )
         fig_kaynak.update_layout(height=390)
         st.plotly_chart(fig_kaynak, use_container_width=True)
 
