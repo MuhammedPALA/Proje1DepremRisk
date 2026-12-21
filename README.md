@@ -15,7 +15,10 @@
 
 ## ✨ Öne Çıkan Özellikler
 
-* **📡 3 Kurumlu Çapraz Doğrulama (Konsensüs) & Otomatik Canlı Senkronizasyon:** AFAD (7 gün $M \ge 2.0$ + 12 ay $M \ge 3.0$), Kandilli ($M \ge 2.0$) ve USGS (12 ay $M \ge 3.0$) verilerini kronolojik olarak tekilleştirir; sayfa açıldığında 5 dakikalık akıllı önbellekle otomatik güncellenir.
+* **📡 4 Kurumlu Çapraz Doğrulama (AFAD + Kandilli + EMSC + USGS):** 4 ulusal/uluslararası kurumun verilerini kronolojik olarak tekilleştirir; çoklu kurum teyidi ve büyüklük sapması ($\Delta M$) denetimi yapar.
+* **🔬 Türkiye Akkar–Kale GMPE, TBDY-2018 (`ZA–ZE`) & TAMP 23 Çalışma Grubu:** Türkiye'ye özgü PGA/PGV/MMI azalım modeli (`core/gmpe.py`), 5 zemin sınıfı kıyaslaması ve resmî TAMP 23 Afet Çalışma Grubu aktivasyon matrisi (`core/tamp.py`).
+* **🏅 2020–2023 AFAD-TADAS Bilimsel Doğrulama (Backtesting):** 2023 Kahramanmaraş, 2020 İzmir ve 2020 Elazığ gerçek TADAS istasyon kayıtlarıyla doğrulanmış (`Log10 PGA RMSE = 0.135`, `MMI MAE = 0.50`, `TAMP 3/3 %100`) teknik PDF raporu (`backtest_dogrulama.py`).
+* **🏛️ AFAD Kurumsal Standartlar & CBDDO 2019/12 Güvenlik:** OASIS CAP v1.2 XML (`/api/uyarilar.cap.xml`), OGC API – Features / TUCBS (`/api/ogc/collections/...`), SHA-256 zincirli SIEM Audit Log & RBAC (`core/security.py`), PostgreSQL/PostGIS (`docker-compose.enterprise.yml`), Bandit SAST CI ve kurumsal tanıtım dosyası (`docs/AFAD_KURUMSAL_TANITIM_DOSYASI.md`).
 * **☁️ Kalıcı Bulut Arşivi (GitHub Actions):** `.github/workflows/daily_sync.yml` her 6 saatte bir `bulut_arsiv_guncelle.py` betiğini çalıştırarak yeni kayıtları `data/temiz_deprem_verisi.csv` ile birleştirip depoya işler; Streamlit Cloud yeniden başlasa dahi tarihsel arşiv sıfırlanmaz.
 * **🌦️ 7 Günlük 81 İl MeteoUYARI & 💨 Hava Kirliliği (AQI):** Varsayılan olarak **Bugün** seçili gün seçici ile 7 günlük resmi 4 renkli (`Yeşil`, `Sarı`, `Turuncu`, `Kırmızı`) hava haritası + aynı sekmede 81 il canlı **Avrupa AQI, PM2.5, PM10 ve Çöl Tozu** kirlilik haritası.
 * **🏙️ 81 İl Tek Ekran Afet Karnesi & İl Özel PDF:** Herhangi bir il için deprem, diri fay, MeteoUYARI ve hava kirliliği özetini tek ekranda gösterir ve tek tıkla **İl Özel A4 PDF Risk Karnesi** üretir.

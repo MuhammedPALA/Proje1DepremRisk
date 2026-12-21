@@ -5,6 +5,7 @@ import streamlit as st
 
 from backtest_dogrulama import backtest_pdf_uret
 from core.security import audit_log_yaz
+from kurumsal_dosya_pdf import kurumsal_tanitim_pdf_uret
 from rapor_uret import rapor_olustur
 
 
@@ -23,7 +24,7 @@ def render_rapor_view(df_filtre: pd.DataFrame):
         height=440,
         hide_index=True,
     )
-    dl1, dl2, dl3 = st.columns(3)
+    dl1, dl2, dl3, dl4 = st.columns(4)
     with dl1:
         csv_bytes = df_filtre[gosterilecek_kolonlar].to_csv(index=False).encode("utf-8-sig")
         st.download_button(
@@ -34,16 +35,24 @@ def render_rapor_view(df_filtre: pd.DataFrame):
             use_container_width=True,
         )
     with dl2:
-        if st.button("📄 Çoklu Afet PDF/HTML Bülten Üret", use_container_width=True, type="primary"):
+        if st.button("📄 Çoklu Afet Bülteni Üret", use_container_width=True, type="primary"):
             with st.spinner("Deprem + MeteoUYARI Çoklu Afet Bülteni hazırlanıyor..."):
                 rapor_olustur(hava_ekle=True)
                 audit_log_yaz("bulletin_generated", detail={"records": int(len(df_filtre))})
             st.success("Çoklu Afet Bülteni `outputs/` klasöründe üretildi!")
     with dl3:
         st.download_button(
-            label="🏅 AFAD Backtesting Raporu (PDF)",
+            label="🏅 AFAD Backtesting (PDF)",
             data=backtest_pdf_uret(pdf_path=None),
             file_name="AFAD_Bilimsel_Dogrulama_Raporu.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
+    with dl4:
+        st.download_button(
+            label="🏛️ AFAD Kurumsal Dosya (PDF)",
+            data=kurumsal_tanitim_pdf_uret(pdf_path=None),
+            file_name="AFAD_Kurumsal_Tanitim_Dosyasi.pdf",
             mime="application/pdf",
             use_container_width=True,
         )
