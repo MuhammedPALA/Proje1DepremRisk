@@ -7,7 +7,7 @@ from core.geo import (
     koordinattan_il_bul, en_yakin_fay_bul, dist_point_to_segment,
 )
 from core.fetcher import (
-    fetch_afad_recent, fetch_afad_history, fetch_kandilli, fetch_usgs_history,
+    fetch_afad_recent, fetch_afad_history, fetch_kandilli, fetch_emsc_recent, fetch_usgs_history,
     clean_df, tekillestir,
 )
 from core.models import (

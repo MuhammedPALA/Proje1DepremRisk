@@ -214,6 +214,25 @@ class TestDepremRiskMotoru(unittest.TestCase):
         self.assertEqual(int(res.iloc[0]["konsensus_kurum_sayisi"]), 4)
         self.assertIn("EMSC", res.iloc[0]["konsensus_kaynaklar"])
 
+    def test_tekillestir_eski_konsensus_koruma(self):
+        t0 = pd.Timestamp("2026-11-10 08:00:00", tz="UTC")
+        eski_arsiv = pd.DataFrame([{
+            "tarih": t0, "buyukluk": 4.5, "enlem": 38.40, "boylam": 27.15,
+            "kaynak": "AFAD", "konsensus_kurum_sayisi": 3,
+            "konsensus_kaynaklar": "AFAD+EMSC+Kandilli", "mag_farki_max": 0.25,
+        }])
+        res = tekillestir(eski_arsiv)
+        self.assertEqual(int(res.iloc[0]["konsensus_kurum_sayisi"]), 3)
+        self.assertEqual(res.iloc[0]["konsensus_kaynaklar"], "AFAD+EMSC+Kandilli")
+        self.assertAlmostEqual(float(res.iloc[0]["mag_farki_max"]), 0.25)
+
+    def test_api_turkce_il_norm(self):
+        import api
+        self.assertEqual(api._tr_norm("İstanbul"), api._tr_norm("istanbul"))
+        self.assertEqual(api._tr_norm("İzmir"), api._tr_norm("IZMIR"))
+        self.assertEqual(api._tr_norm("Iğdır"), api._tr_norm("igdir"))
+        self.assertEqual(api._tr_norm("Kahramanmaraş"), api._tr_norm("kahramanmaras"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

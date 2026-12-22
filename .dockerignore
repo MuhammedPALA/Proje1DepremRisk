@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+venv
+__pycache__
+**/__pycache__
+*.pyc
+mobile
+outputs/*.log
+outputs/*.pdf
+outputs/*.html
+data/depremler.db
+data/push_tokens.db
+.DS_Store

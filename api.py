@@ -71,6 +71,13 @@ def _init_push_db():
         conn.commit()
 
 
+_TR_MAP = str.maketrans("çğıöşüÇĞİIÖŞÜ", "cgiosucgiiosu")
+
+
+def _tr_norm(val: str) -> str:
+    return str(val).translate(_TR_MAP).lower().strip()
+
+
 def _clean_records(df: pd.DataFrame) -> list[dict]:
     """NaN / Inf değerlerini JSON uyumlu None'a çevirir."""
     if df is None or df.empty:
@@ -118,7 +125,7 @@ async def health(request: Request) -> JSONResponse:
     return JSONResponse({
         "status": "ok",
         "service": "AfetRadar TR — Coklu Afet Risk API",
-        "version": "3.1.0",
+        "version": "6.0.0",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "archive_records": int(len(df)),
         "active_push_devices": int(token_count),
@@ -128,6 +135,12 @@ async def health(request: Request) -> JSONResponse:
             "/api/hava",
             "/api/konum-risk",
             "/api/uyarilar",
+            "/api/uyarilar.cap.xml",
+            "/api/ogc/collections",
+            "/api/ogc/collections/depremler/items",
+            "/api/ogc/collections/faylar/items",
+            "/api/harita/deprem",
+            "/api/harita/hava",
             "/api/push/register",
             "/api/push/test",
         ],
@@ -152,9 +165,11 @@ async def depremler(request: Request) -> JSONResponse:
 
     res = df.copy()
     if il:
-        res = res[res["il"].astype(str).str.lower() == il.lower()]
+        il_n = _tr_norm(il)
+        res = res[res["il"].astype(str).map(_tr_norm) == il_n]
     if oncelik:
-        res = res[res["oncelik"].astype(str).str.lower() == oncelik.lower()]
+        onc_n = _tr_norm(oncelik)
+        res = res[res["oncelik"].astype(str).map(_tr_norm) == onc_n]
     if min_mag > 0 and "buyukluk" in res.columns:
         res = res[res["buyukluk"] >= min_mag]
 
@@ -162,11 +177,15 @@ async def depremler(request: Request) -> JSONResponse:
         sort_cols = ["tarih_tr"] + (["oncelik_skoru"] if "oncelik_skoru" in res.columns else [])
         res = res.sort_values(sort_cols, ascending=False)
 
+    if "konsensus_kurum_sayisi" in res.columns and "kurum_sayisi" not in res.columns:
+        res["kurum_sayisi"] = res["konsensus_kurum_sayisi"]
+
     cols = [
         c for c in [
             "tarih_tr", "il", "yer", "buyukluk", "derinlik", "enlem", "boylam",
             "tahmini_mmi", "tamp_seviye", "oncelik", "oncelik_skoru",
-            "maruziyet_skoru", "en_yakin_fay", "fay_mesafesi_km", "kaynak", "kurum_sayisi",
+            "maruziyet_skoru", "en_yakin_fay", "fay_mesafesi_km", "kaynak",
+            "konsensus_kurum_sayisi", "konsensus_kaynaklar", "kurum_sayisi",
         ]
         if c in res.columns
     ]
@@ -196,7 +215,8 @@ async def hava(request: Request) -> JSONResponse:
 
     res = df_h.copy()
     if il:
-        res = res[res["il"].astype(str).str.lower() == il.lower()]
+        il_n = _tr_norm(il)
+        res = res[res["il"].astype(str).map(_tr_norm) == il_n]
 
     res = res.sort_values(["uyari_oncelik", "hamle_kmh"], ascending=[False, False])
     ozet = {
@@ -403,7 +423,8 @@ async def harita_deprem(request: Request) -> HTMLResponse:
 
     res = df.copy()
     if il:
-        res = res[res["il"].astype(str).str.lower() == il.lower()]
+        il_n = _tr_norm(il)
+        res = res[res["il"].astype(str).map(_tr_norm) == il_n]
     if min_mag > 0 and "buyukluk" in res.columns:
         res = res[res["buyukluk"] >= min_mag]
 

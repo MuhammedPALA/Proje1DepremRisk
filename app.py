@@ -24,7 +24,8 @@ from core.fetcher import (
     tekillestir,
 )
 from core.models import skor_ekle, dbscan_kumele, gutenberg_richter_b_degeri
-from db_engine import upsert_depremler, load_arsiv_depremler
+from core.security import ROLLER, audit_log_yaz, rbac_yetkili_mi
+from db_engine import aktif_motor_bilgisi, upsert_depremler, load_arsiv_depremler
 
 from views.deprem_view import render_deprem_view
 from views.hava_view import render_hava_view
@@ -39,6 +40,32 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
+
+# Kurum İçi Opsiyonel RBAC Giriş Kapısı (Varsayılan: AFETRADAR_RBAC_ENABLED=false -> halka açık)
+_RBAC_AKTIF = os.environ.get("AFETRADAR_RBAC_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+if _RBAC_AKTIF:
+    if "rbac_rol" not in st.session_state:
+        st.markdown("### 🔐 Kurumsal AFAD / AKOM Rol Tabanlı Giriş (RBAC)")
+        with st.form("rbac_login_form"):
+            kullanici = st.text_input("Kullanıcı Adı", value="operator1")
+            rol_sec = st.selectbox("Rol", list(ROLLER.keys()), index=2, format_func=lambda r: ROLLER[r]["ad"])
+            parola = st.text_input("Kurumsal erişim parolası", type="password")
+            if st.form_submit_button("Giriş Yap", type="primary"):
+                beklenen_parola = os.environ.get("AFETRADAR_RBAC_PASS", "afad2026")
+                if parola == beklenen_parola:
+                    st.session_state["rbac_kullanici"] = kullanici or "operator"
+                    st.session_state["rbac_rol"] = rol_sec
+                    audit_log_yaz("rbac_login_success", actor=st.session_state["rbac_kullanici"], role=rol_sec)
+                    st.rerun()
+                else:
+                    audit_log_yaz("rbac_login_failed", actor=kullanici or "unknown", role=rol_sec, severity="WARN")
+                    st.error("Hatalı parola.")
+        st.stop()
+    st.sidebar.success(f"🔐 {st.session_state.get('rbac_kullanici')} ({ROLLER[st.session_state['rbac_rol']]['ad']})")
+    if st.sidebar.button("🚪 Oturumu Kapat"):
+        audit_log_yaz("rbac_logout", actor=st.session_state.get("rbac_kullanici", ""), role=st.session_state.get("rbac_rol", ""))
+        st.session_state.pop("rbac_rol", None)
+        st.rerun()
 
 # Masaüstü & Mobil Duyarlı (Responsive) CSS
 st.markdown(
@@ -193,13 +220,14 @@ if kaynak_uyarilari:
         for u in kaynak_uyarilari:
             st.caption(u)
 
-if arsiv_kullan and os.path.exists("data/depremler.db"):
+if arsiv_kullan and (aktif_motor_bilgisi()["kurumsal"] or os.path.exists("data/depremler.db")):
     df_arsiv = load_arsiv_depremler()
     df_ham = df_arsiv if not df_arsiv.empty else df_canli
 else:
     df_ham = df_canli
 
-st.sidebar.caption(f"🟢 Canlı Senkron (5 dk) · Son: **{son_guncelleme}**")
+_db_info = aktif_motor_bilgisi()
+st.sidebar.caption(f"🟢 Canlı Senkron (5 dk) · Son: **{son_guncelleme}** · DB: `{_db_info['motor']}`")
 
 if df_ham.empty:
     st.error("Gösterilecek deprem verisi bulunamadı.")
@@ -279,6 +307,9 @@ if st.session_state["aktif_sayfa"] != "hava":
     k5.metric("b-Değeri (7G)", f"{b7_val:.2f} ± {b7_err:.2f}" if b7_val is not None else (f"{b_val:.2f}" if b_val else "-"))
 
 aktif = st.session_state["aktif_sayfa"]
+if _RBAC_AKTIF and not rbac_yetkili_mi(st.session_state.get("rbac_rol", "izleyici"), aktif):
+    st.error("Bu ekrana erişim için rol yetkiniz bulunmuyor (CBDDO RBAC).")
+    st.stop()
 if aktif != "hava" and df_filtre.empty:
     st.warning("Seçili filtrelere uyan deprem kaydı bulunamadı.")
     st.stop()

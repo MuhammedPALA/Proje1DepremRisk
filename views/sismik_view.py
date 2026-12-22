@@ -88,7 +88,7 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
             st.info("Anomali hesabı için yeterli tarih verisi yok.")
 
     with c_kons:
-        st.markdown("#### 📡 Kurumlar Arası Çapraz Doğrulama (AFAD / Kandilli / USGS)")
+        st.markdown("#### 📡 Kurumlar Arası Çapraz Doğrulama (AFAD / Kandilli / EMSC / USGS)")
         if "konsensus_kurum_sayisi" in df_filtre.columns:
             coklu = df_filtre[df_filtre["konsensus_kurum_sayisi"] >= 2]
             m1, m2 = st.columns(2)

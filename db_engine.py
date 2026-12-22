@@ -60,6 +60,11 @@ def _make_event_key(row) -> str:
 def upsert_depremler(df: pd.DataFrame, db_path: str = DB_PATH) -> int:
     if df is None or df.empty:
         return 0
+    if db_path == DB_PATH and aktif_motor_bilgisi()["kurumsal"]:
+        try:
+            return postgis_upsert_depremler(df)
+        except Exception:
+            pass
     init_db(db_path)
     cols = [
         "tarih", "tarih_tr", "buyukluk", "derinlik", "enlem", "boylam",
@@ -113,31 +118,41 @@ def postgis_upsert_depremler(df: pd.DataFrame, database_url: str | None = None) 
     import psycopg2  # Kurumsal on-premise ortamında kurulur
     sql = """
         INSERT INTO depremler (
-            event_key, tarih_tr, buyukluk, derinlik, enlem, boylam, geom,
+            event_key, tarih, tarih_tr, buyukluk, derinlik, enlem, boylam, geom,
             yer, il, saat, ay, kaynak, en_yakin_fay, fay_mesafesi_km,
-            tahmini_mmi, tamp_seviye, oncelik_skoru, oncelik, maruziyet_skoru, kume_id
+            tahmini_mmi, tamp_seviye, oncelik_skoru, oncelik, nufus, yogunluk,
+            maruziyet_skoru, kume_id, konsensus_kurum_sayisi, konsensus_kaynaklar, mag_farki_max
         ) VALUES (
-            %s, %s, %s, %s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326),
-            %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+            %s, %s, %s, %s, %s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326),
+            %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
         )
         ON CONFLICT (event_key) DO UPDATE SET
             buyukluk = EXCLUDED.buyukluk,
             tahmini_mmi = EXCLUDED.tahmini_mmi,
             oncelik_skoru = EXCLUDED.oncelik_skoru,
+            konsensus_kurum_sayisi = EXCLUDED.konsensus_kurum_sayisi,
+            konsensus_kaynaklar = EXCLUDED.konsensus_kaynaklar,
+            mag_farki_max = EXCLUDED.mag_farki_max,
             guncellenme_zamani = CURRENT_TIMESTAMP
     """
     rows = []
     for _, r in df.iterrows():
         lat, lon = float(r.get("enlem", 0.0)), float(r.get("boylam", 0.0))
         rows.append((
-            _make_event_key(r), str(r.get("tarih_tr", ""))[:19], float(r.get("buyukluk", 0.0)),
-            float(r.get("derinlik", 0.0)), lat, lon, lon, lat,
+            _make_event_key(r), str(r.get("tarih", "")), str(r.get("tarih_tr", ""))[:19],
+            float(r.get("buyukluk", 0.0)), float(r.get("derinlik", 0.0)), lat, lon, lon, lat,
             str(r.get("yer", "")), str(r.get("il", "")), int(r.get("saat", 0) or 0),
             str(r.get("ay", "")), str(r.get("kaynak", "")), str(r.get("en_yakin_fay", "")),
             float(r.get("fay_mesafesi_km", 0.0) or 0.0), float(r.get("tahmini_mmi", 0.0) or 0.0),
             str(r.get("tamp_seviye", "")), float(r.get("oncelik_skoru", 0.0) or 0.0),
-            str(r.get("oncelik", "")), float(r.get("maruziyet_skoru", 0.0) or 0.0),
+            str(r.get("oncelik", "")),
+            float(r.get("nufus", 0.0) or 0.0) if pd.notna(r.get("nufus")) else None,
+            float(r.get("yogunluk", 0.0) or 0.0) if pd.notna(r.get("yogunluk")) else None,
+            float(r.get("maruziyet_skoru", 0.0) or 0.0),
             int(r.get("kume_id", -1) if pd.notna(r.get("kume_id", -1)) else -1),
+            int(r.get("konsensus_kurum_sayisi", 1) if pd.notna(r.get("konsensus_kurum_sayisi", 1)) else 1),
+            str(r.get("konsensus_kaynaklar", "") or ""),
+            float(r.get("mag_farki_max", 0.0) or 0.0),
         ))
     with psycopg2.connect(url) as conn:
         with conn.cursor() as cur:
@@ -147,6 +162,20 @@ def postgis_upsert_depremler(df: pd.DataFrame, database_url: str | None = None) 
 
 
 def load_arsiv_depremler(db_path: str = DB_PATH) -> pd.DataFrame:
+    if db_path == DB_PATH and aktif_motor_bilgisi()["kurumsal"]:
+        try:
+            import psycopg2
+            with psycopg2.connect(os.environ["DATABASE_URL"]) as conn:
+                return pd.read_sql_query(
+                    "SELECT event_key, tarih, tarih_tr, buyukluk, derinlik, enlem, boylam, "
+                    "yer, il, saat, ay, kaynak, fay_mesafesi_km, en_yakin_fay, tahmini_mmi, "
+                    "oncelik_skoru, oncelik, tamp_seviye, nufus, yogunluk, maruziyet_skoru, "
+                    "kume_id, konsensus_kurum_sayisi, konsensus_kaynaklar, mag_farki_max "
+                    "FROM depremler ORDER BY tarih DESC",
+                    conn,
+                )
+        except Exception:
+            pass
     if not os.path.exists(db_path):
         return pd.DataFrame()
     with sqlite3.connect(db_path) as conn:

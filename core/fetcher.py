@@ -283,7 +283,20 @@ def tekillestir(df):
     srcs = df["kaynak"].values
     prios = df["kaynak_oncelik"].values
 
-    kurum_setleri = [{str(srcs[i])} for i in range(n)]
+    kurum_setleri = []
+    prev_mag_diffs = []
+    has_prev_kons = "konsensus_kaynaklar" in df.columns
+    has_prev_diff = "mag_farki_max" in df.columns
+    for i in range(n):
+        s = {str(srcs[i])}
+        if has_prev_kons:
+            pk = df["konsensus_kaynaklar"].iloc[i]
+            if pd.notna(pk) and str(pk).strip():
+                s.update(k.strip() for k in str(pk).split("+") if k.strip())
+        kurum_setleri.append(s)
+        pdiff = float(df["mag_farki_max"].iloc[i]) if (has_prev_diff and pd.notna(df["mag_farki_max"].iloc[i])) else 0.0
+        prev_mag_diffs.append(pdiff)
+
     mag_listeleri = [[float(mags[i])] for i in range(n)]
 
     for i in range(n):
@@ -300,16 +313,21 @@ def tekillestir(df):
                 if prios[j] < p1:
                     kurum_setleri[j].update(kurum_setleri[i])
                     mag_listeleri[j].extend(mag_listeleri[i])
+                    prev_mag_diffs[j] = max(prev_mag_diffs[j], prev_mag_diffs[i])
                     tutulacak[i] = False
                     break
                 else:
                     kurum_setleri[i].update(kurum_setleri[j])
                     mag_listeleri[i].extend(mag_listeleri[j])
+                    prev_mag_diffs[i] = max(prev_mag_diffs[i], prev_mag_diffs[j])
                     tutulacak[j] = False
 
     df["konsensus_kurum_sayisi"] = [len(s) for s in kurum_setleri]
     df["konsensus_kaynaklar"] = ["+".join(sorted(s)) for s in kurum_setleri]
-    df["mag_farki_max"] = [round(max(ml) - min(ml), 2) if len(ml) > 1 else 0.0 for ml in mag_listeleri]
+    df["mag_farki_max"] = [
+        round(max(prev_mag_diffs[i], (max(ml) - min(ml)) if len(ml) > 1 else 0.0), 2)
+        for i, ml in enumerate(mag_listeleri)
+    ]
 
     before = len(df)
     df = df[tutulacak].drop(columns=["kaynak_oncelik"]).reset_index(drop=True)

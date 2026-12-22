@@ -1,4 +1,4 @@
-name: AFAD-Kandilli-USGS Bulut Arşiv Güncelleme
+name: AFAD-Kandilli-EMSC-USGS Bulut Arşiv Güncelleme
 
 on:
   schedule:

@@ -28,12 +28,12 @@ jobs:
 
       - name: Python sözdizimi ve birim testleri
         run: |
-          python -m py_compile app.py api.py rapor_uret.py bulut_arsiv_guncelle.py push_gonderici.py core/*.py views/*.py
+          python -m py_compile *.py core/*.py views/*.py tests/*.py
           python tests/test_core.py
 
       - name: SAST — Bandit Statik Güvenlik Taraması (Yüksek/Kritik bloklar)
         run: |
-          bandit -r core/ views/ app.py api.py rapor_uret.py bulut_arsiv_guncelle.py push_gonderici.py -ll --skip B101,B110,B112
+          bandit -r core/ views/ *.py -ll --skip B101,B110,B112
 
       - name: CVE — Bağımlılık Zafiyet Raporu (pip-audit)
         continue-on-error: true

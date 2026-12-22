@@ -89,7 +89,7 @@ def rapor_olustur(
         ax.add_patch(plt.Rectangle((0, 0.85), 1, 0.15, color="#0F172A", transform=ax.transAxes))
         ax.text(0.04, 0.93, "TÜRKİYE ÇOKLU AFET (DEPREM & METEOUYARI) DURUM BÜLTENİ",
                 fontsize=18.5, weight="bold", color="white", va="center")
-        ax.text(0.04, 0.88, f"Kaynaklar: AFAD + Kandilli + USGS + Open-Meteo (MeteoUYARI)  |  983 GEM/MTA Fay + TÜİK HEI  |  Rapor Tarihi: {tarih_damgasi}",
+        ax.text(0.04, 0.88, f"Kaynaklar: AFAD + Kandilli + EMSC + USGS + Open-Meteo (MeteoUYARI)  |  983 GEM/MTA Fay + TÜİK HEI  |  Rapor Tarihi: {tarih_damgasi}",
                 fontsize=10, color="#CBD5E1", va="center")
 
         # KPI Kutuları

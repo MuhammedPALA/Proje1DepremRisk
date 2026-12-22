@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 import requests
 import pandas as pd
 
-from api import CSV_PATH, PUSH_DB_PATH, EXPO_PUSH_URL, _init_push_db
+from api import CSV_PATH, PUSH_DB_PATH, EXPO_PUSH_URL, _init_push_db, _tr_norm
 from core.weather import fetch_turkiye_hava_durumu
 
 
@@ -119,11 +119,11 @@ def push_bildirimleri_dagit(dry_run: bool = False) -> dict:
         for olay in aday_olaylar:
             for token, iller_json, min_mag, hava_uyari in cihazlar:
                 try:
-                    secili_iller = [x.lower() for x in json.loads(iller_json or "[]")]
+                    secili_iller = [_tr_norm(x) for x in json.loads(iller_json or "[]")]
                 except Exception:
                     secili_iller = []
 
-                il_uygun = (not secili_iller) or (olay["il"].lower() in secili_iller)
+                il_uygun = (not secili_iller) or (_tr_norm(olay["il"]) in secili_iller)
                 if not il_uygun:
                     continue
 

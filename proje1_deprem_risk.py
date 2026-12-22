@@ -4,7 +4,8 @@ Tüm çekirdek fonksiyonlar `core/` paketinden dışa aktarılır (geriye dönü
 Çalıştırmak için: .venv/bin/python proje1_deprem_risk.py
 """
 import os
-os.environ["MPLCONFIGDIR"] = "/tmp/matplotlib"
+import tempfile
+os.environ.setdefault("MPLCONFIGDIR", os.path.join(tempfile.gettempdir(), "matplotlib"))
 import pandas as pd
 import numpy as np
 
@@ -12,7 +13,7 @@ from core import (
     ILLER_81, GEO_NAME_MAP, GEO_DATA, FAULT_DATA,
     load_turkey_geojson, load_fault_lines,
     koordinattan_il_bul, en_yakin_fay_bul, dist_point_to_segment,
-    fetch_afad_recent, fetch_afad_history, fetch_kandilli, fetch_usgs_history,
+    fetch_afad_recent, fetch_afad_history, fetch_kandilli, fetch_emsc_recent, fetch_usgs_history,
     clean_df, tekillestir,
     load_tuik_nufus, skor_ekle, dbscan_kumele,
     gutenberg_richter_b_degeri, konum_risk_karnesi,
@@ -72,6 +73,7 @@ def tum_verileri_cek_ve_isle():
         ("AFAD 7 Gün", fetch_afad_recent, {"days": 7, "minmag": 2.0}),
         ("AFAD 12 Ay (M>=3.0)", fetch_afad_history, {"months": 12, "minmag": 3.0}),
         ("Kandilli", fetch_kandilli, {"minmag": 2.0}),
+        ("EMSC 14 Gün", fetch_emsc_recent, {"days": 14, "minmag": 2.0}),
         ("USGS 12 Ay (M>=3.0)", fetch_usgs_history, {"months": 12, "minmag": 3.0}),
     ]:
         try:
