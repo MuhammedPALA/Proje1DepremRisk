@@ -1,5 +1,13 @@
 tarih,tarih_tr,buyukluk,derinlik,enlem,boylam,yer,il,saat,ay,kaynak,konsensus_kurum_sayisi,konsensus_kaynaklar,mag_farki_max,fay_mesafesi_km,en_yakin_fay,tahmini_mmi,oncelik_skoru,oncelik,tamp_seviye,nufus,yogunluk,maruziyet_skoru,kume_id
-2026-12-22 22:00:25.000+00:00,2026-12-23 01:00:25,2.1,9.19,38.96,43.74933,Muradiye (Van),Van,1,2026-12,AFAD,2,AFAD+EMSC,0.0,6.2,EMME,2.78,29.55,Düşük,İzleme (S0),1127612.0,53.9,44.9,7
+2026-12-23 03:49:55.000+00:00,2026-12-23 06:49:55,4.0,15.81,39.04417,26.497,"Ege Denizi, Midilli Adası (Lesvos) - [28.42 km] Dikili (İzmir)",İzmir,6,2026-12,AFAD,2,AFAD+EMSC,0.2,3.9,SHARE,4.8,50.27,Yüksek,TAMP S1 (Yerel Müdahale),4479525.0,376.7,89.12,18
+2026-12-23 02:43:04.000+00:00,2026-12-23 05:43:04,2.0,13.92,39.00617,43.712,Muradiye (Van),Van,5,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.0,6.8,SHARE,2.0,21.45,Düşük,İzleme (S0),1127612.0,53.9,32.59,7
+2026-12-23 02:25:48.000+00:00,2026-12-23 05:25:48,2.0,7.4,39.009,43.76,MURADIYE (VAN),Van,5,2026-12,Kandilli,1,Kandilli,0.0,10.0,SHARE,2.96,28.45,Düşük,İzleme (S0),1127612.0,53.9,43.23,7
+2026-12-23 02:15:46.000+00:00,2026-12-23 05:15:46,2.0,20.6,35.8118,30.379,AKDENIZ,Antalya,5,2026-12,Kandilli,2,EMSC+Kandilli,0.0,42.9,SHARE,1.4,8.45,Düşük,İzleme (S0),2696249.0,133.6,13.84,-1
+2026-12-23 02:01:33.000+00:00,2026-12-23 05:01:33,2.4,11.97,37.84433,36.63817,Onikişubat (Kahramanmaraş),Kahramanmaraş,5,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.1,17.2,SHARE,2.83,20.82,Düşük,İzleme (S0),1116618.0,76.9,32.6,4
+2026-12-23 01:50:56.000+00:00,2026-12-23 04:50:56,2.2,16.44,38.9455,43.7155,Muradiye (Van),Van,4,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.1,2.9,EMME,2.04,30.64,Düşük,İzleme (S0),1127612.0,53.9,46.56,7
+2026-12-22 22:55:52.000+00:00,2026-12-23 01:55:52,2.8,6.97,39.86467,30.8545,Tepebaşı (Eskişehir),Eskişehir,1,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.1,4.3,EMME,4.25,44.18,Düşük,İzleme (S0),915418.0,65.6,68.26,-1
+2026-12-22 22:51:22.000+00:00,2026-12-23 01:51:22,2.0,2.5,38.9433,43.7015,YALINDUZ-MURADIYE (VAN),Van,1,2026-12,Kandilli,1,Kandilli,0.0,1.7,EMME,3.55,35.45,Düşük,İzleme (S0),1127612.0,53.9,53.87,7
+2026-12-22 22:00:25.000+00:00,2026-12-23 01:00:25,2.1,9.19,38.96,43.74933,Muradiye (Van),Van,1,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.1,6.2,EMME,2.78,29.55,Düşük,İzleme (S0),1127612.0,53.9,44.9,7
 2026-12-22 21:12:18.000+00:00,2026-12-23 00:12:18,2.3,6.51,41.435,44.263,"Dmanisi, Kvemo Kartli (Gürcistan) - [75.44 km] Akyaka (Kars)",Kars,0,2026-12,AFAD,2,AFAD+EMSC,1.1,5.1,EMME,3.6,31.73,Düşük,İzleme (S0),278335.0,27.3,45.4,-1
 2026-12-22 20:32:55.000+00:00,2026-12-22 23:32:55,2.0,7.53,38.9035,43.68017,Muradiye (Van),Van,23,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.2,2.3,SHARE,2.93,35.45,Düşük,İzleme (S0),1127612.0,53.9,53.87,7
 2026-12-22 19:29:25.000+00:00,2026-12-22 22:29:25,2.4,10.81,39.00567,43.74967,Muradiye (Van),Van,22,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.4,9.1,SHARE,2.98,25.82,Düşük,İzleme (S0),1127612.0,53.9,39.23,7
