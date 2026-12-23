@@ -25,6 +25,7 @@ from core.fetcher import (
 )
 from core.models import skor_ekle, dbscan_kumele, gutenberg_richter_b_degeri
 from core.security import ROLLER, audit_log_yaz, rbac_yetkili_mi
+from core.ui import inject_modern_css, render_hero_banner, render_kpi_cards
 from db_engine import aktif_motor_bilgisi, upsert_depremler, load_arsiv_depremler
 
 from views.deprem_view import render_deprem_view
@@ -67,84 +68,8 @@ if _RBAC_AKTIF:
         st.session_state.pop("rbac_rol", None)
         st.rerun()
 
-# Masaüstü & Mobil Duyarlı (Responsive) CSS
-st.markdown(
-    """
-    <style>
-    .main-header {
-        font-size: 1.85rem;
-        font-weight: 700;
-        color: #0F172A;
-        margin-bottom: 0.1rem;
-    }
-    .sub-header {
-        font-size: 0.9rem;
-        color: #475569;
-        margin-bottom: 0.85rem;
-    }
-    div[data-testid="metric-container"] {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        padding: 10px 14px;
-        border-radius: 10px;
-    }
-    .info-card {
-        background: #F8FAFC;
-        border-left: 4px solid #1E3A8A;
-        padding: 12px 16px;
-        border-radius: 8px;
-        font-size: 0.9rem;
-        color: #1E293B;
-        margin-top: 8px;
-    }
-    .warn-card {
-        background: #FEF2F2;
-        border-left: 4px solid #DC2626;
-        padding: 12px 16px;
-        border-radius: 8px;
-        font-size: 0.9rem;
-        color: #7F1D1D;
-        margin-top: 8px;
-    }
-    @media (max-width: 768px) {
-        .main-header { font-size: 1.3rem !important; }
-        .sub-header { font-size: 0.78rem !important; }
-        div[data-testid="metric-container"] { padding: 8px 10px !important; }
-        div[data-testid="stHorizontalBlock"] { gap: 0.4rem !important; }
-        .st-key-floating_chat_wrap { bottom: 62px !important; right: 14px !important; }
-    }
-    .st-key-floating_chat_wrap {
-        position: fixed !important;
-        bottom: 68px !important;
-        right: 20px !important;
-        z-index: 2147483647 !important;
-        width: auto !important;
-    }
-    .st-key-floating_chat_wrap button[data-testid="stPopoverButton"] {
-        border-radius: 999px !important;
-        background: linear-gradient(135deg, #B91C1C 0%, #0F172A 100%) !important;
-        color: #FFFFFF !important;
-        border: 2px solid #FFFFFF !important;
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35) !important;
-        padding: 0.55rem 1.15rem !important;
-        font-weight: 700 !important;
-        font-size: 0.92rem !important;
-        transition: transform 0.15s ease !important;
-    }
-    .st-key-floating_chat_wrap button[data-testid="stPopoverButton"]:hover {
-        transform: scale(1.05) !important;
-    }
-    div[data-testid="stPopoverBody"] {
-        width: min(390px, 92vw) !important;
-        max-height: 75vh !important;
-        border-radius: 14px !important;
-        border: 1px solid #CBD5E1 !important;
-        box-shadow: 0 14px 38px rgba(15, 23, 42, 0.25) !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+# Modern 2026 Komuta Merkezi Tasarım Sistemi & Global Plotly Teması
+inject_modern_css()
 
 
 @st.cache_data(ttl=300, show_spinner="AFAD, Kandilli, EMSC ve USGS canlı verileri kontrol ediliyor...")
@@ -272,13 +197,17 @@ df_filtre = df_ham[
 if secili_il != "Tümü":
     df_filtre = df_filtre[df_filtre["il"] == secili_il]
 
-# ---------------- ANA BAŞLIK & MOBİL UYUMLU ÜST MENÜ ----------------
-st.markdown('<div class="main-header">🌋 Türkiye Çoklu Afet ve Deprem Risk Paneli</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">AFAD + Kandilli + EMSC + USGS (4 Kurum Konsensüs) | 983 GEM/MTA Diri Fay | TBDY-2018, TAMP & 7G MeteoUYARI</div>', unsafe_allow_html=True)
+# ---------------- KOMUTA MERKEZİ HERO BANNER & HAP (PILL) ÜST MENÜ ----------------
+_konsensus_n = (
+    int((df_ham["konsensus_kurum_sayisi"] >= 2).sum())
+    if "konsensus_kurum_sayisi" in df_ham.columns
+    else 0
+)
+render_hero_banner(son_guncelleme, len(df_ham), _konsensus_n)
 
 SAYFALAR = [
     ("harita", "🗺️ Deprem"),
-    ("hava", "🌦️ Hava"),
+    ("hava", "🌦️ Hava & AQI"),
     ("analiz", "📊 Analiz"),
     ("sismik", "🧮 Modeller"),
     ("konum", "📍 Konum"),
@@ -287,24 +216,73 @@ SAYFALAR = [
 if "aktif_sayfa" not in st.session_state or st.session_state["aktif_sayfa"] == "demo":
     st.session_state["aktif_sayfa"] = "harita"
 
-nav_cols = st.columns(len(SAYFALAR))
-for col, (key, label) in zip(nav_cols, SAYFALAR):
-    btn_type = "primary" if st.session_state["aktif_sayfa"] == key else "secondary"
-    if col.button(label, key=f"top_nav_{key}", type=btn_type, use_container_width=True):
-        st.session_state["aktif_sayfa"] = key
-        st.rerun()
+with st.container(key="top_nav_bar"):
+    nav_cols = st.columns(len(SAYFALAR))
+    for col, (key, label) in zip(nav_cols, SAYFALAR):
+        btn_type = "primary" if st.session_state["aktif_sayfa"] == key else "secondary"
+        if col.button(label, key=f"top_nav_{key}", type=btn_type, use_container_width=True):
+            st.session_state["aktif_sayfa"] = key
+            st.rerun()
 
-# Üst KPI Şeridi
+# Üst KPI Şeridi (Modern Renk Vurgulu Kartlar)
 b_val, b_err, n_b = gutenberg_richter_b_degeri(df_filtre, mc=3.0, pencere_gun=365)
 b7_val, b7_err, n_b7 = gutenberg_richter_b_degeri(df_filtre, mc=2.0, pencere_gun=7)
 
 if st.session_state["aktif_sayfa"] != "hava":
-    k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric("Toplam Deprem", f"{len(df_filtre)}")
-    k2.metric("Maks. Büyüklük", f"{df_filtre['buyukluk'].max():.1f} M" if not df_filtre.empty else "-")
-    k3.metric("Kritik (S2–S4)", f"{(df_filtre['oncelik'] == 'Kritik').sum()}")
-    k4.metric("Faya Yakın (≤10 km)", f"{(df_filtre['fay_mesafesi_km'] <= 10.0).sum()}")
-    k5.metric("b-Değeri (7G)", f"{b7_val:.2f} ± {b7_err:.2f}" if b7_val is not None else (f"{b_val:.2f}" if b_val else "-"))
+    _pik_il = (
+        str(df_filtre.sort_values("buyukluk", ascending=False).iloc[0]["il"])
+        if not df_filtre.empty
+        else "-"
+    )
+    _kritik_n = int((df_filtre["oncelik"] == "Kritik").sum())
+    _fay_yakin_n = int((df_filtre["fay_mesafesi_km"] <= 10.0).sum())
+    _b_goster = (
+        f"{b7_val:.2f} ± {b7_err:.2f}"
+        if b7_val is not None
+        else (f"{b_val:.2f}" if b_val else "-")
+    )
+    render_kpi_cards([
+        {
+            "label": "Filtrelenen Deprem",
+            "value": f"{len(df_filtre):,}",
+            "sub": f"Toplam arşiv: {len(df_ham):,} kayıt",
+            "icon": "📡",
+            "color": "#2563EB",
+            "bg": "#EFF6FF",
+        },
+        {
+            "label": "Maks. Büyüklük",
+            "value": f"{df_filtre['buyukluk'].max():.1f} M" if not df_filtre.empty else "-",
+            "sub": f"Odak ili: {_pik_il}",
+            "icon": "🌋",
+            "color": "#DC2626",
+            "bg": "#FEF2F2",
+        },
+        {
+            "label": "Kritik (TAMP S2–S4)",
+            "value": f"{_kritik_n}",
+            "sub": "Yüksek öncelikli sarsıntı",
+            "icon": "🚨",
+            "color": "#991B1B",
+            "bg": "#FEF2F2",
+        },
+        {
+            "label": "Diri Faya ≤ 10 km",
+            "value": f"{_fay_yakin_n}",
+            "sub": "983 GEM/MTA segment taraması",
+            "icon": "🧭",
+            "color": "#EA580C",
+            "bg": "#FFF7ED",
+        },
+        {
+            "label": "b-Değeri (7G Akış)",
+            "value": _b_goster,
+            "sub": f"12 Ay Mc=3.0: {f'{b_val:.2f}' if b_val else 'Veri az'}",
+            "icon": "🧮",
+            "color": "#7C3AED",
+            "bg": "#F5F3FF",
+        },
+    ])
 
 aktif = st.session_state["aktif_sayfa"]
 if _RBAC_AKTIF and not rbac_yetkili_mi(st.session_state.get("rbac_rol", "izleyici"), aktif):

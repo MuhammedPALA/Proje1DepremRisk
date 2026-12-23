@@ -16,6 +16,7 @@ from core.hazards import (
     fetch_hava_kalitesi_trend_14gun,
     il_koroplet_haritasi,
 )
+from core.ui import render_kpi_cards, section_header
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -34,17 +35,20 @@ def _aqi_trend_yukle(secili_il: str):
 
 
 def render_hava_view():
-    st.subheader("🌦️ Türkiye 81 İl Canlı Hava Durumu, MeteoUYARI & Hava Kirliliği (AQI)")
-    st.caption(
-        "Ana haritada herhangi bir ilin üzerine geldiğinizde **Hava Durumu + MeteoUYARI + Hava Kirliliği (AQI, PM2.5, PM10, Çöl Tozu)** "
-        "bilgileri birlikte açılır."
+    section_header(
+        "🌦️",
+        "Türkiye 81 İl Canlı Hava Durumu, MeteoUYARI & Hava Kirliliği (AQI)",
+        "Ana haritada herhangi bir ilin üzerine geldiğinizde Hava Durumu + MeteoUYARI + Hava Kirliliği (AQI, PM2.5, PM10, Çöl Tozu) bilgileri birlikte açılır.",
+        badge="81 İl Canlı",
+        accent="#0284C7",
     )
 
-    h_day_col, h_btn_col, _ = st.columns([2, 1.3, 1.4])
-    if h_btn_col.button("🔄 Hava & Kirlilik Verilerini Yenile", use_container_width=True):
-        _hava_yukle_7gun.clear()
-        _aqi_yukle_81il.clear()
-        _aqi_trend_yukle.clear()
+    with st.container(border=True):
+        h_day_col, h_btn_col = st.columns([2.4, 1.2])
+        if h_btn_col.button("🔄 Hava & Kirlilik Verilerini Yenile", use_container_width=True, type="primary"):
+            _hava_yukle_7gun.clear()
+            _aqi_yukle_81il.clear()
+            _aqi_trend_yukle.clear()
 
     with st.spinner("81 ilin 7 günlük meteoroloji ve canlı hava kirliliği verileri çekiliyor..."):
         try:
@@ -76,15 +80,60 @@ def render_hava_view():
         return
 
     # 1. ÜST KPI ŞERİDİ (MeteoUYARI + Hava Kirliliği)
-    hk1, hk2, hk3, hk4, hk5 = st.columns(5)
-    hk1.metric("🔴 Kırmızı Alarm", f"{int((df_hava['uyari_kodu'] == 'Kırmızı').sum())} İl")
-    hk2.metric("🟠 Turuncu Alarm", f"{int((df_hava['uyari_kodu'] == 'Turuncu').sum())} İl")
-    hk3.metric("🟡 Sarı Uyarı", f"{int((df_hava['uyari_kodu'] == 'Sarı').sum())} İl")
-    hk4.metric("💨 Maks. Rüzgar", f"{df_hava['hamle_kmh'].max():.0f} km/sa")
-    if not df_aqi.empty:
-        hk5.metric("🏭 En Yüksek AQI", f"{df_aqi['aqi'].max():.0f}", str(df_aqi.iloc[0]["il"]))
-    else:
-        hk5.metric("🌧️ Maks. 24s Yağış", f"{df_hava['yagis_24s_mm'].max():.1f} mm")
+    _ruzgar_pik_il = str(df_hava.sort_values("hamle_kmh", ascending=False).iloc[0]["il"])
+    render_kpi_cards([
+        {
+            "label": "Kırmızı Alarm",
+            "value": f"{int((df_hava['uyari_kodu'] == 'Kırmızı').sum())} İl",
+            "sub": "Çok kuvvetli meteorolojik risk",
+            "icon": "🔴",
+            "color": "#DC2626",
+            "bg": "#FEF2F2",
+        },
+        {
+            "label": "Turuncu Alarm",
+            "value": f"{int((df_hava['uyari_kodu'] == 'Turuncu').sum())} İl",
+            "sub": "Tehlikeli hava hadisesi",
+            "icon": "🟠",
+            "color": "#EA580C",
+            "bg": "#FFF7ED",
+        },
+        {
+            "label": "Sarı Uyarı",
+            "value": f"{int((df_hava['uyari_kodu'] == 'Sarı').sum())} İl",
+            "sub": "Potansiyel dikkat gerektiren",
+            "icon": "🟡",
+            "color": "#CA8A04",
+            "bg": "#FEFCE8",
+        },
+        {
+            "label": "Maks. Rüzgar Hamlesi",
+            "value": f"{df_hava['hamle_kmh'].max():.0f} km/sa",
+            "sub": f"En yüksek: {_ruzgar_pik_il}",
+            "icon": "💨",
+            "color": "#0284C7",
+            "bg": "#F0F9FF",
+        },
+        (
+            {
+                "label": "En Yüksek Hava Kirliliği",
+                "value": f"AQI {df_aqi['aqi'].max():.0f}",
+                "sub": f"Odak ili: {df_aqi.iloc[0]['il']}",
+                "icon": "🏭",
+                "color": "#7C3AED",
+                "bg": "#F5F3FF",
+            }
+            if not df_aqi.empty
+            else {
+                "label": "Maks. 24s Yağış",
+                "value": f"{df_hava['yagis_24s_mm'].max():.1f} mm",
+                "sub": "Günlük toplam yağış piki",
+                "icon": "🌧️",
+                "color": "#2563EB",
+                "bg": "#EFF6FF",
+            }
+        ),
+    ])
 
     # 2. ANA METEOUYARI HARİTASI (Hava Kirliliği tooltip entegreli)
     h_harita = hava_durumu_haritasi_olustur(df_hava, df_aqi=df_aqi)
@@ -92,7 +141,13 @@ def render_hava_view():
         st_folium(h_harita, use_container_width=True, height=520, returned_objects=[])
 
     # 3. 3'LÜ GRAFİKLER: Rüzgar + Yağış + Hava Kirliliği
-    st.divider()
+    section_header(
+        "📊",
+        "İl Bazlı Kuvvetli Rüzgar, 24s Yağış ve Hava Kirliliği (AQI) Sıralaması",
+        "Seçili tahmin günü için en yüksek rüzgar hamlesi, yağış ve Avrupa Hava Kalitesi İndeksi kaydedilen ilk 12 il.",
+        badge="Top 12 İl",
+        accent="#2563EB",
+    )
     hc1, hc2, hc3 = st.columns(3)
     with hc1:
         top_ruzgar = df_hava.sort_values("hamle_kmh", ascending=False).head(12)
@@ -131,7 +186,13 @@ def render_hava_view():
             st.info("Hava kirliliği grafiği için veri bekleniyor.")
 
     # 4. BİRLEŞİK 81 İL TABLOSU (Hava + AQI + PM10)
-    st.markdown("#### 📋 81 İl Canlı Meteoroloji, MeteoUYARI & Hava Kirliliği Tablosu")
+    section_header(
+        "📋",
+        "81 İl Canlı Meteoroloji, MeteoUYARI & Hava Kirliliği Tablosu",
+        "Uyarı koduna göre filtreleyerek 81 ilin sıcaklık, rüzgar, yağış, Avrupa AQI, PM2.5, PM10 ve çöl tozu verilerini inceleyin.",
+        badge="81 İl Birleşik",
+        accent="#0F172A",
+    )
     uyari_filtre = st.multiselect(
         "Uyarı Koduna Göre Filtrele",
         options=["Kırmızı", "Turuncu", "Sarı", "Yeşil"],
@@ -154,14 +215,48 @@ def render_hava_view():
     st.dataframe(goster_hava, use_container_width=True, height=380, hide_index=True)
 
     # 5. SAYFANIN ALT BÖLÜMÜ: TÜRKİYE HAVA KİRLİLİĞİ HARİTASI + SON 7 GÜN & GELECEK 7 GÜN TRENDİ
-    st.divider()
-    st.subheader("🗺️ Türkiye 81 İl Hava Kirliliği Haritası (Avrupa AQI, PM2.5, PM10 & Çöl Tozu)")
+    section_header(
+        "🗺️",
+        "Türkiye 81 İl Hava Kirliliği Haritası (Avrupa AQI, PM2.5, PM10 & Çöl Tozu)",
+        "CAMS / Open-Meteo atmosferik model verileriyle il bazlı canlı hava kirliliği koroplet haritası.",
+        badge="EAQI Koroplet",
+        accent="#7C3AED",
+    )
     if not df_aqi.empty:
-        aq1, aq2, aq3, aq4 = st.columns(4)
-        aq1.metric("En Kirli İl (AQI)", f"{df_aqi['aqi'].max():.0f}", str(df_aqi.iloc[0]["il"]))
-        aq2.metric("Türkiye Ort. AQI", f"{df_aqi['aqi'].mean():.1f}")
-        aq3.metric("Maks. PM10", f"{df_aqi['pm10'].max():.1f} µg/m³")
-        aq4.metric("Hassas / Kötü İl (AQI≥60)", f"{int((df_aqi['aqi'] >= 60).sum())} İl")
+        render_kpi_cards([
+            {
+                "label": "En Kirli İl (EAQI)",
+                "value": f"{df_aqi['aqi'].max():.0f}",
+                "sub": f"İl: {df_aqi.iloc[0]['il']}",
+                "icon": "🏭",
+                "color": "#DC2626",
+                "bg": "#FEF2F2",
+            },
+            {
+                "label": "Türkiye Ort. AQI",
+                "value": f"{df_aqi['aqi'].mean():.1f}",
+                "sub": "81 il anlık ortalaması",
+                "icon": "🌬️",
+                "color": "#2563EB",
+                "bg": "#EFF6FF",
+            },
+            {
+                "label": "Maks. PM10 Partikül",
+                "value": f"{df_aqi['pm10'].max():.1f} µg/m³",
+                "sub": "Kaba partikül yoğunluğu",
+                "icon": "🌫️",
+                "color": "#EA580C",
+                "bg": "#FFF7ED",
+            },
+            {
+                "label": "Hassas / Kötü (AQI ≥ 60)",
+                "value": f"{int((df_aqi['aqi'] >= 60).sum())} İl",
+                "sub": "Solunum hassasiyeti eşiği",
+                "icon": "⚠️",
+                "color": "#7C3AED",
+                "bg": "#F5F3FF",
+            },
+        ])
 
         m_aqi = il_koroplet_haritasi(
             df_aqi, "aqi", "seviye", "Hava Kirliliği (EAQI)",
@@ -171,7 +266,13 @@ def render_hava_view():
             st_folium(m_aqi, use_container_width=True, height=450, returned_objects=[])
 
     # 6. SON 7 GÜN & GELECEK 7 GÜN ORTALAMA HAVA KİRLİLİĞİ TREND GRAFİKLERİ
-    st.markdown("#### 📈 Son 7 Gün (Geçmiş) & Gelecek 7 Gün (Tahmin) Ortalama Hava Kirliliği Trendi")
+    section_header(
+        "📈",
+        "Son 7 Gün (Geçmiş) & Gelecek 7 Gün (Tahmin) Ortalama Hava Kirliliği Trendi",
+        "Türkiye geneli veya seçilen il için 14 günlük kesintisiz Avrupa AQI ve PM10 / PM2.5 partikül eğilimi.",
+        badge="14 Günlük Trend",
+        accent="#EA580C",
+    )
     il_secenekleri = ["Türkiye Ortalaması (7 Bölge)"] + (sorted(df_aqi["il"].tolist()) if not df_aqi.empty else [])
     trend_il = st.selectbox("Trend Bölgesi / İl Seçimi", il_secenekleri, index=0)
 

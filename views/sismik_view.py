@@ -7,10 +7,17 @@ import plotly.graph_objects as go
 
 from backtest_dogrulama import backtest_calistir, backtest_pdf_uret
 from core.models import sismik_anomali_hesapla, omori_artci_analizi, reasenberg_jones_artci_olasiligi
+from core.ui import render_kpi_cards, section_header
 
 
 def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_err, n_b, b7_val, b7_err, n_b7):
-    st.subheader("🧮 İleri Düzey Sismolojik Modeller ve Tektonik Yorum")
+    section_header(
+        "🧮",
+        "İleri Düzey Sismolojik Modeller ve Tektonik Yorum",
+        "Gutenberg-Richter frekans–büyüklük yasası, DBSCAN 30 km deprem fırtınası kümeleri, Omori-Utsu ve Reasenberg-Jones artçı modelleri.",
+        badge="Sismoloji & İstatistik",
+        accent="#7C3AED",
+    )
 
     sig_orani = (df_filtre["derinlik"] <= 15.0).mean() * 100.0
     max_m = float(df_filtre["buyukluk"].max())
@@ -33,13 +40,41 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
         gerilim_etiket = "🟢 Küçük Deprem Ağırlıklı"
         gerilim_aciklama = f"Hesaplanan <b>b = {b_val:.2f} ± {b_err:.2f}</b> (N={n_b}) değeri 1.2'nin üzerindedir; ağırlıklı olarak mikro sarsıntılar görülmektedir."
 
-    s1, s2, s3, s4 = st.columns(4)
-    s1.metric("Tektonik Gerilim (12Ay, Mc=3.0)", gerilim_etiket, f"b = {b_val:.2f} ± {b_err:.2f} (N={n_b})" if b_val else "-")
-    s2.metric("Kısa Vadeli b-Değeri (7G, Mc=2.0)", f"{b7_val:.2f} ± {b7_err:.2f}" if b7_val else "Veri Az", f"N={n_b7} (Homojen 7 Gün)")
-    s3.metric("Aktif Deprem Fırtınası (DBSCAN)", f"{kume_sayisi} Küme", f"Depremlerin %{kume_orani:.0f}'i küme içinde")
-    s4.metric(f"En Büyük ({max_m:.1f} M) Enerjisi", f"~{enerji_tnt:,.0f} ton TNT", f"Sığ (≤15 km) oranı: %{sig_orani:.0f}")
+    render_kpi_cards([
+        {
+            "label": "Tektonik Gerilim (12 Ay)",
+            "value": gerilim_etiket,
+            "sub": f"Mc=3.0 · b = {b_val:.2f} ± {b_err:.2f} (N={n_b})" if b_val else "Mc=3.0 için veri yetersiz",
+            "icon": "🧭",
+            "color": "#DC2626" if (b_val is not None and b_val < 0.8) else "#2563EB",
+            "bg": "#FEF2F2" if (b_val is not None and b_val < 0.8) else "#EFF6FF",
+        },
+        {
+            "label": "Kısa Vadeli b-Değeri (7G)",
+            "value": f"{b7_val:.2f} ± {b7_err:.2f}" if b7_val else "Veri Az",
+            "sub": f"Mc=2.0 homojen 7 gün (N={n_b7})",
+            "icon": "📈",
+            "color": "#7C3AED",
+            "bg": "#F5F3FF",
+        },
+        {
+            "label": "DBSCAN Deprem Fırtınası",
+            "value": f"{kume_sayisi} Küme",
+            "sub": f"Kayıtların %{kume_orani:.0f}'i 30 km küme içinde",
+            "icon": "⚡",
+            "color": "#EA580C",
+            "bg": "#FFF7ED",
+        },
+        {
+            "label": f"Pik Sarsıntı ({max_m:.1f} M) Enerji",
+            "value": f"~{enerji_tnt:,.0f} t TNT",
+            "sub": f"Sığ odak (≤15 km) oranı: %{sig_orani:.0f}",
+            "icon": "💥",
+            "color": "#0D9488",
+            "bg": "#F0FDFA",
+        },
+    ])
 
-    st.divider()
     c_gr, c_db = st.columns(2)
     with c_gr:
         st.markdown("#### 📈 Gutenberg-Richter Frekans–Büyüklük Analizi")
@@ -77,7 +112,13 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
         else:
             st.info("Seçili filtrelerde DBSCAN kümesi (30 km içinde ≥ 5 deprem) bulunmuyor.")
 
-    st.divider()
+    section_header(
+        "📡",
+        "Bölgesel Sismik Anomali & 4 Kurum Çapraz Doğrulama",
+        "Son 7 günde haftalık baz ortalamasını aşan iller ve AFAD / Kandilli / EMSC / USGS konsensüs tutarlılığı.",
+        badge="Anomali & Konsensüs",
+        accent="#2563EB",
+    )
     c_anom, c_kons = st.columns(2)
     with c_anom:
         st.markdown("#### 🚨 Sismik Anomali Skoru (Son 7 Gün vs Haftalık Ortalama)")
@@ -97,8 +138,13 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
             if not coklu.empty:
                 st.dataframe(coklu[["tarih_tr", "il", "buyukluk", "konsensus_kaynaklar", "mag_farki_max"]].sort_values("mag_farki_max", ascending=False).head(10), use_container_width=True, height=215, hide_index=True)
 
-    st.divider()
-    st.markdown("#### ⏱️ Zaman Çizelgesi Animasyonu (Depremlerin Günlük Yayılımı)")
+    section_header(
+        "⏱️",
+        "Zaman Çizelgesi Animasyonu (Depremlerin Günlük Yayılımı)",
+        "Katalogdaki depremlerin gün gün coğrafi göç ve kümelenme hareketini oynatın.",
+        badge="Animasyon",
+        accent="#0284C7",
+    )
     df_anim = df_filtre.copy()
     df_anim["gun_str"] = pd.to_datetime(df_anim["tarih_tr"], errors="coerce").dt.strftime("%Y-%m-%d")
     df_anim = df_anim.dropna(subset=["gun_str"]).sort_values("gun_str")
@@ -113,8 +159,13 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
         fig_anim.update_layout(height=460, margin=dict(l=0, r=0, t=20, b=0))
         st.plotly_chart(fig_anim, use_container_width=True)
 
-    st.divider()
-    st.markdown("#### 📉 Omori-Utsu Artçı Sönümlenme Modeli (M ≥ 4.2 Ana Şoklar)")
+    section_header(
+        "📉",
+        "Omori-Utsu Artçı Sönümlenme Modeli (M ≥ 4.2 Ana Şoklar)",
+        "Seçilen ana şok çevresindeki günlük gözlemlenen artçı sayıları ile teorik Omori-Utsu eğrisinin uyumu.",
+        badge="Omori-Utsu",
+        accent="#EA580C",
+    )
     ana_soklar = df_filtre[df_filtre["buyukluk"] >= 4.2].sort_values(["buyukluk", "tarih_tr"], ascending=False)
     if not ana_soklar.empty:
         om1, om2, om3 = st.columns([2, 1, 1])
@@ -133,28 +184,52 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
     else:
         st.info("Omori-Utsu modeli için filtrelerde M ≥ 4.2 büyüklüğünde en az bir ana şok bulunmalıdır.")
 
-    st.divider()
-    st.markdown("### 🤖 Artçı Deprem Olasılık Tahmini (Reasenberg-Jones / USGS Modeli)")
-    st.caption(
-        "Ana şok büyüklüğü ve kataloğun güncel $b$-değeri kullanılarak önümüzdeki **24 saat**, **7 gün** ve **30 gün** "
-        "içinde en az bir artçı deprem oluşma Poisson olasılığı ($P = 1 - e^{-N}$) hesaplanır."
+    section_header(
+        "🤖",
+        "Artçı Deprem Olasılık Tahmini (Reasenberg-Jones / USGS Modeli)",
+        "Ana şok büyüklüğü ve güncel b-değeri kullanılarak 24 saat, 7 gün ve 30 gün içinde en az bir artçı oluşma Poisson olasılığı hesaplanır.",
+        badge="Poisson Olasılık",
+        accent="#DC2626",
     )
     varsayilan_m = round(float(df_ham["buyukluk"].max()), 1) if not df_ham.empty else 5.0
     varsayilan_m = float(np.clip(varsayilan_m, 4.0, 7.8))
     varsayilan_b = float(b_val) if b_val is not None else 1.0
 
-    rj1, rj2, rj3 = st.columns(3)
-    rj_m = rj1.slider("Ana Şok Büyüklüğü (M)", 4.0, 7.8, varsayilan_m, 0.1)
-    rj_gecen = rj2.slider("Ana Şoktan Geçen Süre (Gün)", 0.0, 14.0, 0.0, 0.5)
-    rj_b = rj3.slider("Bölgesel b-Değeri (Katalogdan)", 0.6, 1.4, round(varsayilan_b, 2), 0.05)
+    with st.container(border=True):
+        rj1, rj2, rj3 = st.columns(3)
+        rj_m = rj1.slider("Ana Şok Büyüklüğü (M)", 4.0, 7.8, varsayilan_m, 0.1)
+        rj_gecen = rj2.slider("Ana Şoktan Geçen Süre (Gün)", 0.0, 14.0, 0.0, 0.5)
+        rj_b = rj3.slider("Bölgesel b-Değeri (Katalogdan)", 0.6, 1.4, round(varsayilan_b, 2), 0.05)
 
     df_rj = reasenberg_jones_artci_olasiligi(m_ana=rj_m, b_degeri=rj_b, gecen_gun=rj_gecen)
     r_m4 = df_rj[df_rj["m_val"] == 4.0].iloc[0]
     r_m5 = df_rj[df_rj["m_val"] == 5.0].iloc[0]
-    rk1, rk2, rk3 = st.columns(3)
-    rk1.metric("24 Saat İçinde M ≥ 4.0", f"%{r_m4['24 Saat Olasılık (%)']}", f"Beklenen: {r_m4['24 Saat Beklenen Sayı']} adet")
-    rk2.metric("7 Gün İçinde M ≥ 4.0", f"%{r_m4['7 Gün Olasılık (%)']}", f"Beklenen: {r_m4['7 Gün Beklenen Sayı']} adet")
-    rk3.metric("7 Gün İçinde M ≥ 5.0", f"%{r_m5['7 Gün Olasılık (%)']}", f"Beklenen: {r_m5['7 Gün Beklenen Sayı']} adet")
+    render_kpi_cards([
+        {
+            "label": "24 Saat İçinde M ≥ 4.0",
+            "value": f"%{r_m4['24 Saat Olasılık (%)']}",
+            "sub": f"Beklenen adet: {r_m4['24 Saat Beklenen Sayı']}",
+            "icon": "⏰",
+            "color": "#DC2626",
+            "bg": "#FEF2F2",
+        },
+        {
+            "label": "7 Gün İçinde M ≥ 4.0",
+            "value": f"%{r_m4['7 Gün Olasılık (%)']}",
+            "sub": f"Beklenen adet: {r_m4['7 Gün Beklenen Sayı']}",
+            "icon": "📅",
+            "color": "#EA580C",
+            "bg": "#FFF7ED",
+        },
+        {
+            "label": "7 Gün İçinde M ≥ 5.0",
+            "value": f"%{r_m5['7 Gün Olasılık (%)']}",
+            "sub": f"Beklenen adet: {r_m5['7 Gün Beklenen Sayı']}",
+            "icon": "🌋",
+            "color": "#7C3AED",
+            "bg": "#F5F3FF",
+        },
+    ])
 
     fig_rj = go.Figure()
     fig_rj.add_trace(go.Bar(name="24 Saat (%)", x=df_rj["Hedef Büyüklük"], y=df_rj["24 Saat Olasılık (%)"], marker_color="#DC2626"))
@@ -164,7 +239,6 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
     st.plotly_chart(fig_rj, use_container_width=True)
     st.dataframe(df_rj.drop(columns=["m_val"]), use_container_width=True, hide_index=True)
 
-    st.divider()
     with st.expander("🏅 AFAD-TADAS Bilimsel Doğrulama (2020–2023 Tarihsel Backtesting)", expanded=False):
         st.caption(
             "Modelimizin **6 Şubat 2023 Kahramanmaraş (Mw 7.7)**, **30 Ekim 2020 İzmir (Mw 6.6)** ve "

@@ -6,6 +6,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from core.fetcher import fetch_usgs_tarihsel_5yil
+from core.ui import render_kpi_cards, section_header
 
 
 @st.cache_data(ttl=86400, show_spinner=False)
@@ -19,7 +20,13 @@ def derinlik_olcekle_kademeli(d_series: pd.Series) -> np.ndarray:
 
 
 def render_analiz_view(df_filtre: pd.DataFrame):
-    st.subheader("📊 İl Bazlı Risk, Maruziyet ve Derinlik–Büyüklük Analizi")
+    section_header(
+        "📊",
+        "İl Bazlı Risk, İnsani Maruziyet (HEI) ve Derinlik–Büyüklük Analizi",
+        "Sığ odak yoğunluğunu net ayrıştırmak için 0–30 km derinlik aralığı 4 kat genişletilmiş kademeli ölçekle gösterilir.",
+        badge="0–30 km 4x Ölçek",
+        accent="#DC2626",
+    )
     col1, col2 = st.columns(2)
 
     with col1:
@@ -87,6 +94,13 @@ def render_analiz_view(df_filtre: pd.DataFrame):
         )
         st.plotly_chart(fig_scat, use_container_width=True)
 
+    section_header(
+        "🧭",
+        "En Aktif Diri Fay Zonları & 4 Kurum Veri Kaynağı Dağılımı",
+        "Deprem kayıtlarının en yakın olduğu GEM/MTA diri fay hatları ve AFAD · Kandilli · EMSC · USGS kaynak payları.",
+        badge="4 Kurum & 983 Fay",
+        accent="#7C3AED",
+    )
     col3, col4 = st.columns(2)
     with col3:
         fay_df = df_filtre["en_yakin_fay"].value_counts().head(10).rename_axis("Fay Zonu").reset_index(name="Deprem Sayısı")
@@ -103,13 +117,19 @@ def render_analiz_view(df_filtre: pd.DataFrame):
         fig_kaynak.update_layout(height=390)
         st.plotly_chart(fig_kaynak, use_container_width=True)
 
-    st.divider()
-    st.subheader("⚖️ İki İli Yan Yana Karşılaştır")
+    section_header(
+        "⚖️",
+        "İki İli Yan Yana Karşılaştır",
+        "Seçilen iki ilin sismik tehlike metriklerini ve 24 saatlik deprem dağılımını karşılaştırın.",
+        badge="İl Kıyaslama",
+        accent="#2563EB",
+    )
     aktif_iller = df_filtre["il"].value_counts().index.tolist()
     if len(aktif_iller) >= 2:
-        ic1, ic2 = st.columns(2)
-        il_a = ic1.selectbox("1. İl", aktif_iller, index=0, key="karsilastir_il_a")
-        il_b = ic2.selectbox("2. İl", aktif_iller, index=1, key="karsilastir_il_b")
+        with st.container(border=True):
+            ic1, ic2 = st.columns(2)
+            il_a = ic1.selectbox("1. İl", aktif_iller, index=0, key="karsilastir_il_a")
+            il_b = ic2.selectbox("2. İl", aktif_iller, index=1, key="karsilastir_il_b")
         df_a, df_b = df_filtre[df_filtre["il"] == il_a], df_filtre[df_filtre["il"] == il_b]
 
         def _il_m(sub):
@@ -140,9 +160,13 @@ def render_analiz_view(df_filtre: pd.DataFrame):
     else:
         st.info("İl karşılaştırması için filtrelerde en az 2 farklı il bulunmalıdır.")
 
-    st.divider()
-    st.subheader("📈 5 Yıllık Tarihsel Deprem Kataloğu (M ≥ 4.0) & Uzun Dönem Kıyaslama")
-    st.caption("USGS 5 yıllık M ≥ 4.0 Türkiye kataloğu çekilerek bugünkü aktivite uzun dönem tarihsel ortalamayla kıyaslanır (24 saat önbellekli).")
+    section_header(
+        "📈",
+        "5 Yıllık Tarihsel Deprem Kataloğu (M ≥ 4.0) & Uzun Dönem Kıyaslama",
+        "USGS 5 yıllık M ≥ 4.0 Türkiye kataloğu çekilerek güncel 12 aylık aktivite uzun dönem tarihsel ortalamayla kıyaslanır.",
+        badge="5 Yıllık Arşiv",
+        accent="#0D9488",
+    )
 
     if st.checkbox("📚 5 Yıllık Tarihsel Kataloğu Yükle ve Kıyasla (USGS M ≥ 4.0)", value=True):
         try:
@@ -157,11 +181,40 @@ def render_analiz_view(df_filtre: pd.DataFrame):
             yillik = df_5y.groupby("yil").agg(Sayi=("buyukluk", "count"), Maks_M=("buyukluk", "max")).reset_index()
             en_aktif_5y = df_5y["il"].value_counts()
 
-            t1, t2, t3, t4 = st.columns(4)
-            t1.metric("5 Yıllık M ≥ 4.0 Toplam", f"{len(df_5y)}")
-            t2.metric("Yıllık Ortalama", f"{len(df_5y) / max(1, yillik['yil'].nunique()):.1f}")
-            t3.metric("5 Yıllık Maks. Büyüklük", f"{df_5y['buyukluk'].max():.1f} M")
-            t4.metric("En Aktif İl (5 Yıl)", str(en_aktif_5y.index[0]), f"{int(en_aktif_5y.iloc[0])} deprem")
+            render_kpi_cards([
+                {
+                    "label": "5 Yıllık M ≥ 4.0 Toplam",
+                    "value": f"{len(df_5y):,}",
+                    "sub": "USGS Türkiye tarihsel kataloğu",
+                    "icon": "📚",
+                    "color": "#0D9488",
+                    "bg": "#F0FDFA",
+                },
+                {
+                    "label": "Yıllık Ortalama (M ≥ 4.0)",
+                    "value": f"{len(df_5y) / max(1, yillik['yil'].nunique()):.1f}",
+                    "sub": "Yıl başına düşen orta/büyük deprem",
+                    "icon": "📆",
+                    "color": "#2563EB",
+                    "bg": "#EFF6FF",
+                },
+                {
+                    "label": "5 Yıllık Maks. Büyüklük",
+                    "value": f"{df_5y['buyukluk'].max():.1f} M",
+                    "sub": "Son 5 yılın pik sarsıntısı",
+                    "icon": "🌋",
+                    "color": "#DC2626",
+                    "bg": "#FEF2F2",
+                },
+                {
+                    "label": "En Aktif İl (5 Yıl)",
+                    "value": str(en_aktif_5y.index[0]),
+                    "sub": f"Toplam {int(en_aktif_5y.iloc[0])} adet M ≥ 4.0 deprem",
+                    "icon": "📍",
+                    "color": "#EA580C",
+                    "bg": "#FFF7ED",
+                },
+            ])
 
             hc1, hc2 = st.columns(2)
             with hc1:

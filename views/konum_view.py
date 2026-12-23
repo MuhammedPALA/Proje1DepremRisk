@@ -12,6 +12,7 @@ from core.hazards import fetch_acil_altyapi_overpass, fetch_hava_kalitesi_81il
 from core.maps import renk_getir
 from core.models import konum_risk_karnesi, deprem_senaryo_simulasyonu
 from core.tamp import TAMP_SEVIYELERI, senaryodan_tamp_seviyesi, tamp_aktivasyon_tablosu
+from core.ui import render_kpi_cards, section_header
 from core.weather import il_merkezleri_getir, fetch_turkiye_hava_durumu
 from rapor_uret import il_ozel_pdf_uret
 
@@ -29,8 +30,13 @@ def _cached_hava_ve_aqi():
 
 
 def _render_il_afet_karnesi(df_ham: pd.DataFrame):
-    st.markdown("### 🏙️ 81 İl Tek Ekran Çoklu Afet Karnesi & İl Özel PDF Raporu")
-    st.caption("Herhangi bir ili seçin; o ilin deprem geçmişi, en yakın GEM/MTA diri fayı, anlık MeteoUYARI hava durumu, Hava Kirliliği (AQI) ve acil altyapısı tek ekranda birleşsin.")
+    section_header(
+        "🏙️",
+        "81 İl Tek Ekran Çoklu Afet Karnesi & İl Özel PDF Raporu",
+        "Herhangi bir ili seçin; o ilin deprem geçmişi, en yakın GEM/MTA diri fayı, anlık MeteoUYARI hava durumu ve Hava Kirliliği (AQI) tek kartta birleşsin.",
+        badge="81 İl PDF Karne",
+        accent="#2563EB",
+    )
 
     merkezler = il_merkezleri_getir()
     iller_81 = sorted(merkezler["il"].tolist()) if not merkezler.empty else sorted(df_ham["il"].dropna().unique().tolist())
@@ -56,20 +62,48 @@ def _render_il_afet_karnesi(df_ham: pd.DataFrame):
     except Exception:
         pass
 
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("🌋 Kayıtlı Deprem", f"{len(df_il)}")
-    c2.metric("📈 Maks. Büyüklük", f"{df_il['buyukluk'].max():.1f} M" if not df_il.empty else "-")
-    c3.metric("🧭 En Yakın Diri Fay", f"{fay_km} km", fay_ad[:24])
-    c4.metric(
-        "🌦️ MeteoUYARI",
-        hava_row["uyari_kodu"] if hava_row else "-",
-        f"{hava_row['sicaklik_c']}°C · {hava_row['hamle_kmh']} km/s" if hava_row else "",
-    )
-    c5.metric(
-        "💨 Hava Kirliliği",
-        f"AQI {aqi_row['aqi']:.0f}" if aqi_row else "-",
-        f"{aqi_row['seviye']} · PM10: {aqi_row['pm10']}" if aqi_row else "",
-    )
+    render_kpi_cards([
+        {
+            "label": "Kayıtlı Deprem",
+            "value": f"{len(df_il):,}",
+            "sub": f"{secili_il} aktif katalog",
+            "icon": "🌋",
+            "color": "#2563EB",
+            "bg": "#EFF6FF",
+        },
+        {
+            "label": "Maks. Büyüklük",
+            "value": f"{df_il['buyukluk'].max():.1f} M" if not df_il.empty else "-",
+            "sub": "Kaydedilen en büyük sarsıntı",
+            "icon": "📈",
+            "color": "#DC2626",
+            "bg": "#FEF2F2",
+        },
+        {
+            "label": "En Yakın Diri Fay",
+            "value": f"{fay_km} km",
+            "sub": fay_ad[:30],
+            "icon": "🧭",
+            "color": "#EA580C",
+            "bg": "#FFF7ED",
+        },
+        {
+            "label": "MeteoUYARI Durumu",
+            "value": hava_row["uyari_kodu"] if hava_row else "-",
+            "sub": f"{hava_row['sicaklik_c']}°C · Rüzgar {hava_row['hamle_kmh']} km/s" if hava_row else "Veri bekleniyor",
+            "icon": "🌦️",
+            "color": "#0284C7",
+            "bg": "#F0F9FF",
+        },
+        {
+            "label": "Hava Kirliliği (EAQI)",
+            "value": f"AQI {aqi_row['aqi']:.0f}" if aqi_row else "-",
+            "sub": f"{aqi_row['seviye']} · PM10: {aqi_row['pm10']}" if aqi_row else "Veri bekleniyor",
+            "icon": "💨",
+            "color": "#7C3AED",
+            "bg": "#F5F3FF",
+        },
+    ])
 
     pdf_bytes = il_ozel_pdf_uret(secili_il, df_ham, fay_km=fay_km, fay_ad=fay_ad, hava_row=hava_row, aqi_row=aqi_row)
     st.download_button(
@@ -107,7 +141,13 @@ SEHIR_KOORD = {
 
 
 def render_konum_view(df_ham: pd.DataFrame):
-    st.subheader("📍 Konum Risk Karnesi, 81 İl Afet Profili & Senaryo Simülatörü")
+    section_header(
+        "📍",
+        "Konum Risk Karnesi, 81 İl Afet Profili & Senaryo Simülatörü",
+        "Nokta bazlı sismik tehlike, TBDY-2018 ZA–ZE zemin simülasyonu, TAMP 23 grup aktivasyonu ve yakın plan toplanma alanları.",
+        badge="CBS & TBDY-2018",
+        accent="#DC2626",
+    )
     konum_mod = st.radio(
         "Konum Modu",
         ["📍 Nokta / Harita Tıklaması & Acil Altyapı", "🏙️ 81 İl Tek Ekran Afet Karnesi + İl Özel PDF"],
@@ -118,46 +158,86 @@ def render_konum_view(df_ham: pd.DataFrame):
         _render_il_afet_karnesi(df_ham)
         return
 
-    st.caption("Bir şehir seçin veya harita üzerinde herhangi bir noktaya tek tıkla basarak diri fay mesafesini, acil tesisleri ve yerel risk karnesini anında hesaplayın.")
-
     if "konum_tik_lat" not in st.session_state:
         st.session_state["konum_tik_lat"] = 41.0082
         st.session_state["konum_tik_lon"] = 28.9784
     if "konum_mod" not in st.session_state:
         st.session_state["konum_mod"] = "İstanbul (Merkez)"
 
-    kc1, kc2, kc3, kc4 = st.columns([1.4, 1, 1, 1.2])
-    sehir_listesi = list(SEHIR_KOORD.keys())
-    secili_nokta = kc1.selectbox(
-        "🏙️ Hazır Konum / Harita Tıklaması",
-        sehir_listesi,
-        index=sehir_listesi.index(st.session_state["konum_mod"]) if st.session_state["konum_mod"] in sehir_listesi else 1,
-    )
-    if secili_nokta != st.session_state["konum_mod"]:
-        st.session_state["konum_mod"] = secili_nokta
-        if SEHIR_KOORD[secili_nokta] is not None:
-            st.session_state["konum_tik_lat"], st.session_state["konum_tik_lon"] = SEHIR_KOORD[secili_nokta]
+    with st.container(border=True):
+        kc1, kc2, kc3, kc4 = st.columns([1.4, 1, 1, 1.2])
+        sehir_listesi = list(SEHIR_KOORD.keys())
+        secili_nokta = kc1.selectbox(
+            "🏙️ Hazır Konum / Harita Tıklaması",
+            sehir_listesi,
+            index=sehir_listesi.index(st.session_state["konum_mod"]) if st.session_state["konum_mod"] in sehir_listesi else 1,
+        )
+        if secili_nokta != st.session_state["konum_mod"]:
+            st.session_state["konum_mod"] = secili_nokta
+            if SEHIR_KOORD[secili_nokta] is not None:
+                st.session_state["konum_tik_lat"], st.session_state["konum_tik_lon"] = SEHIR_KOORD[secili_nokta]
 
-    def_lat = float(np.clip(st.session_state["konum_tik_lat"], 35.0, 42.5))
-    def_lon = float(np.clip(st.session_state["konum_tik_lon"], 25.5, 45.5))
-    k_lat = kc2.number_input("Enlem (°N)", 35.0, 42.5, def_lat, step=0.05, format="%.4f")
-    k_lon = kc3.number_input("Boylam (°E)", 25.5, 45.5, def_lon, step=0.05, format="%.4f")
-    k_yaricap = kc4.slider("Tarama Yarıçapı (km)", 20, 150, 50, step=10)
+        def_lat = float(np.clip(st.session_state["konum_tik_lat"], 35.0, 42.5))
+        def_lon = float(np.clip(st.session_state["konum_tik_lon"], 25.5, 45.5))
+        k_lat = kc2.number_input("Enlem (°N)", 35.0, 42.5, def_lat, step=0.05, format="%.4f")
+        k_lon = kc3.number_input("Boylam (°E)", 25.5, 45.5, def_lon, step=0.05, format="%.4f")
+        k_yaricap = kc4.slider("Tarama Yarıçapı (km)", 20, 150, 50, step=10)
 
     karne = konum_risk_karnesi(k_lat, k_lon, df_ham, yaricap_km=float(k_yaricap))
 
-    r1, r2, r3, r4, r5 = st.columns(5)
-    r1.metric("Risk Derecesi", karne["risk_derecesi"], f"Skor: {karne['risk_skoru']}/100")
-    r2.metric("En Yakın Diri Fay", f"{karne['fay_mesafesi_km']} km", karne["en_yakin_fay"][:26])
-    r3.metric(f"{k_yaricap} km Çevrede", f"{karne['yakin_deprem_sayisi']}")
-    r4.metric("Çevrede Maks. M", f"{karne['maks_buyukluk']:.1f} M" if karne["yakin_deprem_sayisi"] > 0 else "-")
-    r5.metric("Tahmini Maks. MMI", f"MMI {karne['maks_mmi']:.1f}" if karne["yakin_deprem_sayisi"] > 0 else "-")
+    render_kpi_cards([
+        {
+            "label": "Yerel Risk Derecesi",
+            "value": karne["risk_derecesi"],
+            "sub": f"Bileşik risk skoru: {karne['risk_skoru']}/100",
+            "icon": "🛡️",
+            "color": "#DC2626",
+            "bg": "#FEF2F2",
+        },
+        {
+            "label": "En Yakın Diri Fay",
+            "value": f"{karne['fay_mesafesi_km']} km",
+            "sub": karne["en_yakin_fay"][:28],
+            "icon": "🧭",
+            "color": "#EA580C",
+            "bg": "#FFF7ED",
+        },
+        {
+            "label": f"{k_yaricap} km Çevrede Deprem",
+            "value": f"{karne['yakin_deprem_sayisi']}",
+            "sub": f"Konum ili: {karne['il']}",
+            "icon": "📡",
+            "color": "#2563EB",
+            "bg": "#EFF6FF",
+        },
+        {
+            "label": "Çevrede Maks. Büyüklük",
+            "value": f"{karne['maks_buyukluk']:.1f} M" if karne["yakin_deprem_sayisi"] > 0 else "-",
+            "sub": "Yarıçap içi pik büyüklük",
+            "icon": "🌋",
+            "color": "#991B1B",
+            "bg": "#FEF2F2",
+        },
+        {
+            "label": "Tahmini Maks. Şiddet",
+            "value": f"MMI {karne['maks_mmi']:.1f}" if karne["yakin_deprem_sayisi"] > 0 else "-",
+            "sub": "Worden (2012) sarsıntı şiddeti",
+            "icon": "📊",
+            "color": "#7C3AED",
+            "bg": "#F5F3FF",
+        },
+    ])
 
     ESRI_STREET = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
 
     # ---------------- 1. HARİTA (YUKARIDA): KONUM RİSK KARNESİ HARİTASI ----------------
-    st.markdown("#### 🗺️ Konum Risk Karnesi Haritası (Diri Faylar & Çevre Depremleri)")
-    st.caption("🎯 Harita üzerinde herhangi bir noktaya **tek tıkla** basarak anında yeni risk karnesi ve toplanma alanları hesaplayın.")
+    section_header(
+        "🗺️",
+        "Konum Risk Karnesi Haritası (Diri Faylar & Çevre Depremleri)",
+        "Harita üzerinde herhangi bir noktaya tek tıkla basarak anında yeni risk karnesi ve toplanma alanları hesaplayın.",
+        badge=f"{karne['il']} · {k_yaricap} km",
+        accent="#2563EB",
+    )
     m_konum = folium.Map(location=[k_lat, k_lon], zoom_start=8, tiles=None)
     folium.TileLayer(tiles=ESRI_STREET, attr="Esri", name="Esri Sokak").add_to(m_konum)
     if FAULT_DATA:
@@ -251,11 +331,17 @@ def render_konum_view(df_ham: pd.DataFrame):
         st.dataframe(karne["yakin_df"][k_cols], use_container_width=True, height=260, hide_index=True)
 
     # ---------------- 2. HARİTA (AŞAĞIDA): TOPLANMA ALANLARI & ACİL ALTYAPI HARİTASI ----------------
-    st.divider()
-    st.subheader("🏕️ Toplanma Alanları, Hastane & İtfaiye Haritası (Yakın Plan)")
-    ac1, ac2 = st.columns([1.4, 1])
-    altyapi_aktif = ac1.checkbox("🗺️ Seçili noktanın çevresindeki toplanma alanları ve acil tesisleri göster (OSM)", value=True)
-    altyapi_m = ac2.select_slider("Acil Tesis Tarama Mesafesi", options=[1500, 2500, 3000, 3500, 5000], value=3000, format_func=lambda x: f"{x/1000:.1f} km")
+    section_header(
+        "🏕️",
+        "Toplanma Alanları, Hastane & İtfaiye Haritası (Yakın Plan)",
+        "Seçili koordinatın yakın çevresindeki OpenStreetMap acil müdahale tesisleri ve açık toplanma alanları.",
+        badge="Yakın Plan CBS",
+        accent="#16A34A",
+    )
+    with st.container(border=True):
+        ac1, ac2 = st.columns([1.4, 1])
+        altyapi_aktif = ac1.checkbox("🗺️ Seçili noktanın çevresindeki toplanma alanları ve acil tesisleri göster (OSM)", value=True)
+        altyapi_m = ac2.select_slider("Acil Tesis Tarama Mesafesi", options=[1500, 2500, 3000, 3500, 5000], value=3000, format_func=lambda x: f"{x/1000:.1f} km")
     df_altyapi = pd.DataFrame()
     if altyapi_aktif:
         try:
@@ -268,22 +354,32 @@ def render_konum_view(df_ham: pd.DataFrame):
         hastaneler = df_altyapi[df_altyapi["Tür"] == "🏥 Hastane"]
         itfaiyeler = df_altyapi[df_altyapi["Tür"] == "🚒 İtfaiye"]
         toplanma = df_altyapi[df_altyapi["Tür"].isin(["🏕️ Toplanma Alanı", "🌳 Park / Açık Alan"])]
-        m1, m2, m3 = st.columns(3)
-        m1.metric(
-            "🏥 En Yakın Hastane",
-            f"{hastaneler.iloc[0]['Mesafe (km)']} km" if not hastaneler.empty else "Bulunamadı",
-            str(hastaneler.iloc[0]["Ad"])[:28] if not hastaneler.empty else f"{altyapi_m/1000:.1f} km içinde yok",
-        )
-        m2.metric(
-            "🚒 En Yakın İtfaiye",
-            f"{itfaiyeler.iloc[0]['Mesafe (km)']} km" if not itfaiyeler.empty else "Bulunamadı",
-            str(itfaiyeler.iloc[0]["Ad"])[:28] if not itfaiyeler.empty else f"{altyapi_m/1000:.1f} km içinde yok",
-        )
-        m3.metric(
-            "🏕️ En Yakın Toplanma / Park",
-            f"{toplanma.iloc[0]['Mesafe (km)']} km" if not toplanma.empty else "Bulunamadı",
-            str(toplanma.iloc[0]["Ad"])[:28] if not toplanma.empty else f"{altyapi_m/1000:.1f} km içinde yok",
-        )
+        render_kpi_cards([
+            {
+                "label": "En Yakın Hastane",
+                "value": f"{hastaneler.iloc[0]['Mesafe (km)']} km" if not hastaneler.empty else "Bulunamadı",
+                "sub": str(hastaneler.iloc[0]["Ad"])[:32] if not hastaneler.empty else f"{altyapi_m/1000:.1f} km içinde yok",
+                "icon": "🏥",
+                "color": "#DC2626",
+                "bg": "#FEF2F2",
+            },
+            {
+                "label": "En Yakın İtfaiye",
+                "value": f"{itfaiyeler.iloc[0]['Mesafe (km)']} km" if not itfaiyeler.empty else "Bulunamadı",
+                "sub": str(itfaiyeler.iloc[0]["Ad"])[:32] if not itfaiyeler.empty else f"{altyapi_m/1000:.1f} km içinde yok",
+                "icon": "🚒",
+                "color": "#EA580C",
+                "bg": "#FFF7ED",
+            },
+            {
+                "label": "En Yakın Toplanma / Park",
+                "value": f"{toplanma.iloc[0]['Mesafe (km)']} km" if not toplanma.empty else "Bulunamadı",
+                "sub": str(toplanma.iloc[0]["Ad"])[:32] if not toplanma.empty else f"{altyapi_m/1000:.1f} km içinde yok",
+                "icon": "🏕️",
+                "color": "#16A34A",
+                "bg": "#F0FDF4",
+            },
+        ])
 
         m_toplanma = folium.Map(location=[k_lat, k_lon], zoom_start=14, tiles=None, control_scale=True)
         folium.TileLayer(tiles=ESRI_STREET, attr="Esri", name="Esri Sokak (Yakın Plan)").add_to(m_toplanma)

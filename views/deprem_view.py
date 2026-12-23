@@ -1,4 +1,5 @@
 """Sayfa 1: İnteraktif Deprem Haritası + İlk 15 İl Isı Haritası + Güncel+Öncelik Listesi"""
+from html import escape
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -8,6 +9,7 @@ from streamlit_folium import st_folium
 
 from core.maps import interaktif_harita_olustur
 from core.models import sismik_anomali_hesapla
+from core.ui import section_header
 from core.weather import fetch_turkiye_hava_durumu
 
 
@@ -34,47 +36,66 @@ def _render_gunluk_brifing(df_filtre: pd.DataFrame):
     son_row = df_filtre.sort_values("tarih_tr", ascending=False).iloc[0]
     en_buyuk = df_filtre.sort_values(["buyukluk", "oncelik_skoru"], ascending=False).iloc[0]
     anom = sismik_anomali_hesapla(df_filtre)
-    anom_str = (
-        f"**{anom.iloc[0]['İl']}** ({anom.iloc[0]['Anomali_Kati']}x artış, son 7g: {int(anom.iloc[0]['Son_7_Gun'])})"
-        if not anom.empty and float(anom.iloc[0]["Anomali_Kati"]) >= 1.5
-        else "Olağan dışı sıçrama yok"
-    )
+    if not anom.empty and float(anom.iloc[0]["Anomali_Kati"]) >= 1.5:
+        anom_baslik = f"{escape(str(anom.iloc[0]['İl']))} ({anom.iloc[0]['Anomali_Kati']}x artış)"
+        anom_alt = f"Son 7 gün: {int(anom.iloc[0]['Son_7_Gun'])} deprem · Diri faya ≤10 km: {int((df_filtre['fay_mesafesi_km'] <= 10).sum())} kayıt"
+    else:
+        anom_baslik = "Olağan dışı bölgesel sıçrama yok"
+        anom_alt = f"Diri faya ≤10 km mesafede {int((df_filtre['fay_mesafesi_km'] <= 10).sum())} aktif kayıt izleniyor"
+
     hava_ozet = _cached_hava_ozet()
     if hava_ozet:
-        hava_str = f"🔴 {hava_ozet['kirmizi']} Kırmızı · 🟠 {hava_ozet['turuncu']} Turuncu · 🟡 {hava_ozet['sari']} Sarı *(Öne çıkan: {hava_ozet['en_riskli']})*"
+        hava_baslik = f"🔴 {hava_ozet['kirmizi']} Kırmızı · 🟠 {hava_ozet['turuncu']} Turuncu · 🟡 {hava_ozet['sari']} Sarı"
+        hava_alt = f"Öne çıkan il: {escape(hava_ozet['en_riskli'])} ({escape(hava_ozet['sebep'][:42])})"
     else:
-        hava_str = "Hava Durumu sekmesinden canlı izlenebilir"
+        hava_baslik = "81 İl MeteoUYARI & AQI aktif"
+        hava_alt = "Hava & AQI sekmesinden anlık meteorolojik uyarılar izlenebilir"
 
-    with st.container(border=True):
-        st.markdown("#### 🧭 Günlük Çoklu Afet Yönetici Brifingi")
-        b1, b2, b3 = st.columns(3)
-        b1.markdown(
-            f"**⚡ Son & En Büyük Deprem**  \n"
-            f"Son: **{son_row['il']}** — `{son_row['buyukluk']:.1f} M` ({str(son_row['tarih_tr'])[:16]})  \n"
-            f"Pik: **{en_buyuk['il']}** — `{en_buyuk['buyukluk']:.1f} M` (Fay: {en_buyuk.get('fay_mesafesi_km', 0):.1f} km)"
-        )
-        b2.markdown(
-            f"**📈 Sismik Anomali & Fay Odak**  \n"
-            f"En yüksek artış: {anom_str}  \n"
-            f"Faya ≤10 km kayıt: **{int((df_filtre['fay_mesafesi_km'] <= 10).sum())}**"
-        )
-        b3.markdown(
-            f"**🌦️ Bugünün MeteoUYARI Durumu**  \n"
-            f"{hava_str}"
-        )
+    st.markdown(
+        f"""
+        <div class="brief-grid">
+          <div class="brief-box">
+            <span class="brief-tag" style="background:#FEF2F2;color:#B91C1C;">⚡ SON &amp; PİK SARSINTI</span>
+            <div class="brief-main">Son: {escape(str(son_row['il']))} — {son_row['buyukluk']:.1f} M ({escape(str(son_row['tarih_tr'])[:16])})</div>
+            <div class="brief-meta">Katalog piki: <b>{escape(str(en_buyuk['il']))} ({en_buyuk['buyukluk']:.1f} M)</b> · Fay: {en_buyuk.get('fay_mesafesi_km', 0):.1f} km</div>
+          </div>
+          <div class="brief-box">
+            <span class="brief-tag" style="background:#FFF7ED;color:#C2410C;">📈 SİSMİK ANOMALİ &amp; FAY ODAK</span>
+            <div class="brief-main">{anom_baslik}</div>
+            <div class="brief-meta">{anom_alt}</div>
+          </div>
+          <div class="brief-box">
+            <span class="brief-tag" style="background:#EFF6FF;color:#1D4ED8;">🌦️ BUGÜNÜN METEOUYARI ÖZETİ</span>
+            <div class="brief-main">{hava_baslik}</div>
+            <div class="brief-meta">{hava_alt}</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def render_deprem_view(df_filtre: pd.DataFrame):
     _render_gunluk_brifing(df_filtre)
-    st.subheader("🗺️ İnteraktif Deprem Risk ve Diri Fay Haritası")
-    st.caption("Sağ üstteki katman simgesinden GEM/MTA Diri Fay Hatlarını, DBSCAN Kümelerini ve Isı Haritasını açıp kapatabilirsiniz.")
+    section_header(
+        "🗺️",
+        "İnteraktif Deprem Risk ve Diri Fay Haritası",
+        "Sağ üstteki katman menüsünden GEM/MTA Diri Fay Hatlarını, DBSCAN Kümelerini ve Isı Haritasını açıp kapatabilirsiniz.",
+        badge=f"{len(df_filtre):,} Nokta",
+        accent="#DC2626",
+    )
 
     harita = interaktif_harita_olustur(df_filtre, dosya_adi=None, sessiz=True)
     if harita is not None:
         st_folium(harita, use_container_width=True, height=540, returned_objects=[])
 
-    st.divider()
-    st.subheader("🔥 İlk 15 İl — Sismik Risk Isı Haritası & Özet Tablo")
+    section_header(
+        "🔥",
+        "İlk 15 İl — Çok Boyutlu Sismik Risk Isı Haritası & Özet Tablo",
+        "Deprem sıklığı, maksimum büyüklük, tahmini şiddet (MMI), insani maruziyet (HEI) ve diri fay yakınlığının karşılaştırmalı matrisi.",
+        badge="Top 15 İl",
+        accent="#EA580C",
+    )
 
     agg_dict = {
         "Deprem_Sayisi": ("buyukluk", "count"),
@@ -160,7 +181,13 @@ def render_deprem_view(df_filtre: pd.DataFrame):
         st.dataframe(styled_ilk15, use_container_width=True, hide_index=True)
 
     # ---------------- ANA SAYFA GRAFİKLERİ: GÜNLÜK TREND & BÜYÜKLÜK/TAMP DAĞILIMI ----------------
-    st.divider()
+    section_header(
+        "📈",
+        "Sismik Aktivite Trendi & TAMP Büyüklük Dağılımı",
+        "Son 30 günlük deprem frekansı/maksimum büyüklük seyri ve TAMP öncelik sınıflarına göre dağılım.",
+        badge="30 Günlük Analiz",
+        accent="#2563EB",
+    )
     dc1, dc2 = st.columns(2)
     with dc1:
         dt_all = pd.to_datetime(df_filtre["tarih_tr"], errors="coerce")
@@ -199,9 +226,15 @@ def render_deprem_view(df_filtre: pd.DataFrame):
         fig_mag.update_layout(height=360, legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
         st.plotly_chart(fig_mag, use_container_width=True)
 
-    st.subheader("📑 İlk 15 İle Ait Deprem Kayıtları Listesi")
     ilk15_iller = ilk15_ozet["İl"].tolist()
     df_ilk15 = df_filtre[df_filtre["il"].isin(ilk15_iller)].copy()
+    section_header(
+        "📑",
+        "İlk 15 İle Ait Deprem Kayıtları Listesi",
+        "Varsayılan sıralama en güncel depremleri ve TAMP öncelik skorunu birlikte ağırlıklandırır.",
+        badge=f"{len(df_ilk15):,} Kayıt",
+        accent="#0F172A",
+    )
 
     dt_ilk15 = pd.to_datetime(df_ilk15["tarih_tr"], errors="coerce")
     ref_dt = dt_ilk15.max() if dt_ilk15.notna().any() else pd.Timestamp.now()
