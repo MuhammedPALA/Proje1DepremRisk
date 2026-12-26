@@ -1,4 +1,10 @@
 tarih,tarih_tr,buyukluk,derinlik,enlem,boylam,yer,il,saat,ay,kaynak,konsensus_kurum_sayisi,konsensus_kaynaklar,mag_farki_max,fay_mesafesi_km,en_yakin_fay,tahmini_mmi,oncelik_skoru,oncelik,tamp_seviye,nufus,yogunluk,maruziyet_skoru,kume_id
+2026-12-26 10:20:29.000+00:00,2026-12-26 13:20:29,2.3,8.09,36.17617,27.53533,Ege Denizi - [58.05 km] Datça (Muğla),Muğla,13,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.3,30.4,EMME,3.27,23.73,Düşük,İzleme (S0),1066736.0,84.3,37.44,2
+2026-12-26 09:56:48.000+00:00,2026-12-26 12:56:48,2.0,7.08,37.54767,31.47917,Beyşehir (Konya),Konya,12,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.2,9.9,SHARE,3.02,28.45,Düşük,İzleme (S0),2320241.0,56.8,43.42,-1
+2026-12-26 08:20:03.000+00:00,2026-12-26 11:20:03,2.0,12.93,38.96767,43.72217,Muradiye (Van),Van,11,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.2,4.7,EMME,2.11,28.45,Düşük,İzleme (S0),1127612.0,53.9,43.23,8
+2026-12-26 08:11:17.000+00:00,2026-12-26 11:11:17,2.5,55.67,34.8035,33.00733,Limassol (Güney Kıbrıs Rum Yönetimi),Mersin,11,2026-12,AFAD,2,AFAD+Kandilli,0.1,34.1,EMME,1.0,10.91,Düşük,İzleme (S0),1938389.0,121.1,17.73,-1
+2026-12-26 07:51:57.000+00:00,2026-12-26 10:51:57,2.0,17.3,38.94483,43.6845,Muradiye (Van),Van,10,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.0,0.6,EMME,1.67,28.45,Düşük,İzleme (S0),1127612.0,53.9,43.23,8
+2026-12-26 07:40:30.000+00:00,2026-12-26 10:40:30,2.7,15.53,38.9635,43.71933,Muradiye (Van),Van,10,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.1,4.3,EMME,2.88,36.09,Düşük,İzleme (S0),1127612.0,53.9,54.84,8
 2026-12-26 03:23:33.000+00:00,2026-12-26 06:23:33,2.7,25.25,36.4035,26.88617,Ege Denizi - [59.71 km] Datça (Muğla),Muğla,6,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.6,19.9,EMME,2.14,19.09,Düşük,İzleme (S0),1066736.0,84.3,30.12,2
 2026-12-26 03:17:02.000+00:00,2026-12-26 06:17:02,2.1,7.0,35.82033,28.05217,Akdeniz - [90.20 km] Marmaris (Muğla),Muğla,6,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.2,82.8,EMME,3.19,21.55,Düşük,İzleme (S0),1066736.0,84.3,34.0,10
 2026-12-26 03:16:46.000+00:00,2026-12-26 06:16:46,2.0,7.0,36.99867,42.64217,"Simele, Duhok (Irak) - [19.11 km] Silopi (Şırnak)",Şırnak,6,2026-12,AFAD,2,AFAD+EMSC,0.0,73.8,SHARE,3.04,20.45,Düşük,İzleme (S0),570745.0,80.6,32.15,-1
