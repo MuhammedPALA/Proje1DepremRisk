@@ -233,6 +233,56 @@ class TestDepremRiskMotoru(unittest.TestCase):
         self.assertEqual(api._tr_norm("Iğdır"), api._tr_norm("igdir"))
         self.assertEqual(api._tr_norm("Kahramanmaraş"), api._tr_norm("kahramanmaras"))
 
+    def test_paylasim_karti_png_ve_embed_widget(self):
+        import asyncio
+        from core.embed import embed_widget_html_uret
+        from core.share_card import paylasim_karti_png_uret
+        from api import embed_turkiye
+
+        karne = {
+            "il": "İstanbul",
+            "risk_derecesi": "Yüksek",
+            "risk_skoru": 78,
+            "fay_mesafesi_km": 12.4,
+            "en_yakin_fay": "Kuzey Anadolu Fayı (KAF)",
+            "yakin_deprem_sayisi": 14,
+            "maks_buyukluk": 4.4,
+            "maks_mmi": 4.8,
+        }
+        png_bytes = paylasim_karti_png_uret("Kadıköy, İstanbul", karne)
+        self.assertTrue(png_bytes.startswith(b"\x89PNG"))
+        self.assertGreater(len(png_bytes), 10000)
+
+        df_ornek = pd.DataFrame([{
+            "tarih_tr": "2026-12-27 08:00:00", "il": "İzmir", "yer": "Seferihisar",
+            "buyukluk": 4.1, "derinlik": 8.2, "kaynak": "AFAD",
+        }])
+        html_w = embed_widget_html_uret(df_ornek, il_adi="İzmir", tema="dark", limit=5)
+        self.assertIn("İzmir Canlı Deprem", html_w)
+        self.assertIn("4.1 M", html_w)
+
+        class _DummyReq:
+            query_params = {"tema": "light", "limit": "3"}
+            path_params = {}
+
+        resp = asyncio.run(embed_turkiye(_DummyReq()))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("AfetRadar", resp.body.decode("utf-8"))
+
+    def test_seo_81_il_hub_uret(self):
+        import tempfile
+        from seo_sayfa_uret import seo_sayfalari_uret
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            res = seo_sayfalari_uret(csv_path="data/temiz_deprem_verisi.csv", site_dir=tmpdir, base_url="https://afetradar.org")
+            self.assertEqual(res["il_sayisi"], 81)
+            self.assertEqual(res["toplam_url"], 82)
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "index.html")))
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "sitemap.xml")))
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "robots.txt")))
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "il", "istanbul.html")))
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "il", "izmir.html")))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

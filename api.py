@@ -34,6 +34,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
 
+from core.embed import embed_widget_html_uret
 from core.geo import FAULT_DATA
 from core.maps import interaktif_harita_olustur
 from core.models import konum_risk_karnesi, deprem_senaryo_simulasyonu
@@ -141,6 +142,8 @@ async def health(request: Request) -> JSONResponse:
             "/api/ogc/collections/faylar/items",
             "/api/harita/deprem",
             "/api/harita/hava",
+            "/embed/turkiye",
+            "/embed/il/{il_adi}",
             "/api/push/register",
             "/api/push/test",
         ],
@@ -597,6 +600,47 @@ async def ogc_faylar_items(request: Request) -> JSONResponse:
     return JSONResponse(fc, media_type="application/geo+json")
 
 
+async def embed_turkiye(request: Request) -> HTMLResponse:
+    """Haber siteleri ve belediye portalları için gömülebilir Türkiye canlı deprem widget'ı."""
+    df = _load_deprem_df()
+    tema = request.query_params.get("tema", "light")
+    try:
+        limit = max(1, min(15, int(request.query_params.get("limit", "5"))))
+    except ValueError:
+        limit = 5
+    html_str = embed_widget_html_uret(df, il_adi="", tema=tema, limit=limit)
+    return HTMLResponse(html_str)
+
+
+async def embed_il(request: Request) -> HTMLResponse:
+    """Belirli bir il için gömülebilir canlı deprem + MeteoUYARI iframe widget'ı."""
+    il_adi = str(request.path_params.get("il_adi", "")).strip()
+    tema = request.query_params.get("tema", "light")
+    try:
+        limit = max(1, min(15, int(request.query_params.get("limit", "5"))))
+    except ValueError:
+        limit = 5
+
+    df = _load_deprem_df()
+    il_n = _tr_norm(il_adi)
+    sub = df[df["il"].astype(str).map(_tr_norm) == il_n] if (not df.empty and il_n) else df
+    gercek_il = str(sub.iloc[0]["il"]) if not sub.empty else il_adi
+
+    hava_row = None
+    try:
+        df_h = _get_hava_df(0)
+        if not df_h.empty and il_n:
+            sh = df_h[df_h["il"].astype(str).map(_tr_norm) == il_n]
+            if not sh.empty:
+                hava_row = sh.iloc[0].to_dict()
+                gercek_il = str(sh.iloc[0]["il"])
+    except Exception:
+        pass
+
+    html_str = embed_widget_html_uret(sub, il_adi=gercek_il, tema=tema, limit=limit, hava_row=hava_row)
+    return HTMLResponse(html_str)
+
+
 routes = [
     Route("/api/health", health, methods=["GET"]),
     Route("/api/depremler", depremler, methods=["GET"]),
@@ -609,6 +653,8 @@ routes = [
     Route("/api/ogc/collections/faylar/items", ogc_faylar_items, methods=["GET"]),
     Route("/api/harita/deprem", harita_deprem, methods=["GET"]),
     Route("/api/harita/hava", harita_hava, methods=["GET"]),
+    Route("/embed/turkiye", embed_turkiye, methods=["GET"]),
+    Route("/embed/il/{il_adi}", embed_il, methods=["GET"]),
     Route("/api/push/register", push_register, methods=["POST", "DELETE"]),
     Route("/api/push/test", push_test, methods=["POST"]),
 ]

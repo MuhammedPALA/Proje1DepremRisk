@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AfetRadar TR — Türkiye 81 İl Canlı Deprem, Diri Fay ve MeteoUYARI Rehberi</title>
+  <meta name="description" content="Türkiye'nin 81 ili için AFAD, Kandilli, EMSC ve USGS konsensüs son depremler, 983 GEM/MTA diri fay mesafesi, TBDY-2018 zemin simülasyonu ve canlı hava kalitesi." />
+  <link rel="canonical" href="https://muhammedpala.github.io/Proje1DepremRisk/" />
+  <style>
+    :root { --bg:#F1F5F9; --card:#FFFFFF; --ink:#0F172A; --sub:#475569; --line:#E2E8F0; --red:#DC2626; --blue:#2563EB; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+    .container { max-width:1120px; margin:0 auto; padding:24px 18px 56px; }
+    .hero {
+      background:linear-gradient(135deg,#0B1120 0%,#131C31 60%,#1E1B2E 100%);
+      color:#F8FAFC; border-radius:20px; padding:28px 30px; margin-bottom:22px;
+      box-shadow:0 14px 34px rgba(15,23,42,0.22);
+    }
+    .pill { display:inline-block; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); color:#6EE7B7; font-size:12px; font-weight:700; padding:4px 11px; border-radius:999px; margin-bottom:10px; }
+    .hero h1 { font-size:clamp(1.45rem,2.8vw,2.1rem); font-weight:800; margin-bottom:8px; }
+    .hero p { color:#CBD5E1; font-size:0.95rem; max-width:780px; }
+    .cta-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+    .btn { display:inline-block; padding:10px 16px; border-radius:11px; font-weight:700; font-size:0.9rem; text-decoration:none; }
+    .btn-red { background:#DC2626; color:#FFFFFF; }
+    .btn-red:hover { background:#B91C1C; }
+    .btn-ghost { background:rgba(255,255,255,0.10); color:#FFFFFF; border:1px solid rgba(255,255,255,0.22); }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:20px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 4px 14px rgba(15,23,42,0.04); margin-bottom:18px; }
+    .kpi-lbl { font-size:12px; font-weight:700; color:var(--sub); text-transform:uppercase; }
+    .kpi-val { font-size:1.55rem; font-weight:800; margin-top:4px; }
+    .kpi-sub { font-size:12.5px; color:var(--sub); margin-top:2px; }
+    .search { width:100%; padding:12px 16px; border:1px solid #CBD5E1; border-radius:12px; font-size:0.96rem; margin-bottom:16px; }
+    .il-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:10px; }
+    .il-card { display:block; text-decoration:none; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; transition:transform .12s ease,border-color .12s ease; }
+    .il-card:hover { transform:translateY(-2px); border-color:var(--red); }
+    .il-card b { font-size:0.95rem; display:block; }
+    .il-card span { font-size:12px; color:var(--sub); }
+    table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+    th, td { padding:10px 12px; border-bottom:1px solid var(--line); text-align:left; }
+    th { background:#F8FAFC; font-size:12px; text-transform:uppercase; color:var(--sub); }
+    .crumb { font-size:13px; color:var(--sub); margin-bottom:12px; }
+    .crumb a { color:var(--blue); text-decoration:none; font-weight:600; }
+    footer { text-align:center; font-size:12.5px; color:var(--sub); margin-top:28px; }
+    </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <span class="pill">81 İL CANLI SEO REHBERİ · 27.12.2026 UTC</span>
+      <h1>AfetRadar TR — Türkiye 81 İl Deprem &amp; Afet Rehberi</h1>
+      <p>Kendi ilinizi veya mahallenizi seçin; 4 kurum konsensüs deprem geçmişi, en yakın diri fay mesafesi, TBDY-2018 zemin büyütmesi, MeteoUYARI ve toplanma alanlarına tek tıkla ulaşın.</p>
+      <div class="cta-row">
+        <a class="btn btn-red" href="https://proje1depremrisk-fusxdazpm9ype3dcr23yvv.streamlit.app" target="_blank" rel="noopener">🌋 Canlı Komuta Merkezini Aç ↗</a>
+        <a class="btn btn-ghost" href="https://proje1depremrisk-fusxdazpm9ype3dcr23yvv.streamlit.app/?sayfa=konum" target="_blank" rel="noopener">📍 Evimin / Mahallemin Risk Karnesini Çıkar</a>
+      </div>
+    </section>
+
+    <div class="kpi-grid">
+      <div class="card"><div class="kpi-lbl">Aktif Katalog</div><div class="kpi-val">800</div><div class="kpi-sub">AFAD · Kandilli · EMSC · USGS</div></div>
+      <div class="card"><div class="kpi-lbl">Diri Fay Segmenti</div><div class="kpi-val">983</div><div class="kpi-sub">GEM / MTA Yüksek Çözünürlük</div></div>
+      <div class="card"><div class="kpi-lbl">Kapsam</div><div class="kpi-val">81 İl</div><div class="kpi-sub">Deprem + MeteoUYARI + AQI</div></div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:1.15rem;margin-bottom:10px;">🏙️ İl Bazlı Deprem &amp; Diri Fay Sayfaları (81 İl)</h2>
+      <input class="search" id="ilAra" type="search" placeholder="İl adı yazın (örn: İstanbul, İzmir, Balıkesir, Kahramanmaraş)..." />
+      <div class="il-grid" id="ilGrid"><a class="il-card" data-il="adana" href="il/adana.html"><b>Adana</b><span>26 deprem · Fay: 8.7 km</span></a><a class="il-card" data-il="adıyaman" href="il/adiyaman.html"><b>Adıyaman</b><span>12 deprem · Fay: 18.2 km</span></a><a class="il-card" data-il="afyonkarahisar" href="il/afyonkarahisar.html"><b>Afyonkarahisar</b><span>8 deprem · Fay: 4.9 km</span></a><a class="il-card" data-il="ağrı" href="il/agri.html"><b>Ağrı</b><span>0 deprem · Fay: 21.5 km</span></a><a class="il-card" data-il="aksaray" href="il/aksaray.html"><b>Aksaray</b><span>0 deprem · Fay: 6.5 km</span></a><a class="il-card" data-il="amasya" href="il/amasya.html"><b>Amasya</b><span>1 deprem · Fay: 9.6 km</span></a><a class="il-card" data-il="ankara" href="il/ankara.html"><b>Ankara</b><span>19 deprem · Fay: 2.7 km</span></a><a class="il-card" data-il="antalya" href="il/antalya.html"><b>Antalya</b><span>32 deprem · Fay: 23.0 km</span></a><a class="il-card" data-il="ardahan" href="il/ardahan.html"><b>Ardahan</b><span>6 deprem · Fay: 3.2 km</span></a><a class="il-card" data-il="artvin" href="il/artvin.html"><b>Artvin</b><span>0 deprem · Fay: 5.8 km</span></a><a class="il-card" data-il="aydın" href="il/aydin.html"><b>Aydın</b><span>5 deprem · Fay: 8.7 km</span></a><a class="il-card" data-il="balıkesir" href="il/balikesir.html"><b>Balıkesir</b><span>40 deprem · Fay: 10.7 km</span></a><a class="il-card" data-il="bartın" href="il/bartin.html"><b>Bartın</b><span>0 deprem · Fay: 63.6 km</span></a><a class="il-card" data-il="batman" href="il/batman.html"><b>Batman</b><span>0 deprem · Fay: 17.1 km</span></a><a class="il-card" data-il="bayburt" href="il/bayburt.html"><b>Bayburt</b><span>0 deprem · Fay: 3.0 km</span></a><a class="il-card" data-il="bilecik" href="il/bilecik.html"><b>Bilecik</b><span>0 deprem · Fay: 24.7 km</span></a><a class="il-card" data-il="bingöl" href="il/bingol.html"><b>Bingöl</b><span>9 deprem · Fay: 0.6 km</span></a><a class="il-card" data-il="bitlis" href="il/bitlis.html"><b>Bitlis</b><span>6 deprem · Fay: 6.6 km</span></a><a class="il-card" data-il="bolu" href="il/bolu.html"><b>Bolu</b><span>19 deprem · Fay: 9.5 km</span></a><a class="il-card" data-il="burdur" href="il/burdur.html"><b>Burdur</b><span>1 deprem · Fay: 12.0 km</span></a><a class="il-card" data-il="bursa" href="il/bursa.html"><b>Bursa</b><span>5 deprem · Fay: 10.2 km</span></a><a class="il-card" data-il="çanakkale" href="il/canakkale.html"><b>Çanakkale</b><span>27 deprem · Fay: 20.7 km</span></a><a class="il-card" data-il="çankırı" href="il/cankiri.html"><b>Çankırı</b><span>2 deprem · Fay: 5.9 km</span></a><a class="il-card" data-il="çorum" href="il/corum.html"><b>Çorum</b><span>18 deprem · Fay: 41.4 km</span></a><a class="il-card" data-il="denizli" href="il/denizli.html"><b>Denizli</b><span>7 deprem · Fay: 4.9 km</span></a><a class="il-card" data-il="diyarbakır" href="il/diyarbakir.html"><b>Diyarbakır</b><span>1 deprem · Fay: 35.8 km</span></a><a class="il-card" data-il="düzce" href="il/duzce.html"><b>Düzce</b><span>3 deprem · Fay: 13.0 km</span></a><a class="il-card" data-il="edirne" href="il/edirne.html"><b>Edirne</b><span>11 deprem · Fay: 33.6 km</span></a><a class="il-card" data-il="elazığ" href="il/elazig.html"><b>Elazığ</b><span>13 deprem · Fay: 29.5 km</span></a><a class="il-card" data-il="erzincan" href="il/erzincan.html"><b>Erzincan</b><span>8 deprem · Fay: 4.3 km</span></a><a class="il-card" data-il="erzurum" href="il/erzurum.html"><b>Erzurum</b><span>16 deprem · Fay: 0.0 km</span></a><a class="il-card" data-il="eskişehir" href="il/eskisehir.html"><b>Eskişehir</b><span>1 deprem · Fay: 2.8 km</span></a><a class="il-card" data-il="gaziantep" href="il/gaziantep.html"><b>Gaziantep</b><span>6 deprem · Fay: 17.3 km</span></a><a class="il-card" data-il="giresun" href="il/giresun.html"><b>Giresun</b><span>1 deprem · Fay: 53.9 km</span></a><a class="il-card" data-il="gümüşhane" href="il/gumushane.html"><b>Gümüşhane</b><span>0 deprem · Fay: 15.9 km</span></a><a class="il-card" data-il="hakkari" href="il/hakkari.html"><b>Hakkari</b><span>4 deprem · Fay: 3.8 km</span></a><a class="il-card" data-il="hatay" href="il/hatay.html"><b>Hatay</b><span>14 deprem · Fay: 2.4 km</span></a><a class="il-card" data-il="iğdır" href="il/igdir.html"><b>Iğdır</b><span>4 deprem · Fay: 6.1 km</span></a><a class="il-card" data-il="isparta" href="il/isparta.html"><b>Isparta</b><span>5 deprem · Fay: 1.8 km</span></a><a class="il-card" data-il="i̇stanbul" href="il/istanbul.html"><b>İstanbul</b><span>6 deprem · Fay: 27.7 km</span></a><a class="il-card" data-il="i̇zmir" href="il/izmir.html"><b>İzmir</b><span>24 deprem · Fay: 5.3 km</span></a><a class="il-card" data-il="kahramanmaraş" href="il/kahramanmaras.html"><b>Kahramanmaraş</b><span>29 deprem · Fay: 14.7 km</span></a><a class="il-card" data-il="karabük" href="il/karabuk.html"><b>Karabük</b><span>0 deprem · Fay: 36.8 km</span></a><a class="il-card" data-il="karaman" href="il/karaman.html"><b>Karaman</b><span>0 deprem · Fay: 48.2 km</span></a><a class="il-card" data-il="kars" href="il/kars.html"><b>Kars</b><span>5 deprem · Fay: 13.3 km</span></a><a class="il-card" data-il="kastamonu" href="il/kastamonu.html"><b>Kastamonu</b><span>1 deprem · Fay: 46.0 km</span></a><a class="il-card" data-il="kayseri" href="il/kayseri.html"><b>Kayseri</b><span>4 deprem · Fay: 29.9 km</span></a><a class="il-card" data-il="kırıkkale" href="il/kirikkale.html"><b>Kırıkkale</b><span>0 deprem · Fay: 9.2 km</span></a><a class="il-card" data-il="kırklareli" href="il/kirklareli.html"><b>Kırklareli</b><span>1 deprem · Fay: 62.8 km</span></a><a class="il-card" data-il="kırşehir" href="il/kirsehir.html"><b>Kırşehir</b><span>1 deprem · Fay: 2.3 km</span></a><a class="il-card" data-il="kilis" href="il/kilis.html"><b>Kilis</b><span>0 deprem · Fay: 11.4 km</span></a><a class="il-card" data-il="kocaeli" href="il/kocaeli.html"><b>Kocaeli</b><span>0 deprem · Fay: 19.5 km</span></a><a class="il-card" data-il="konya" href="il/konya.html"><b>Konya</b><span>3 deprem · Fay: 26.2 km</span></a><a class="il-card" data-il="kütahya" href="il/kutahya.html"><b>Kütahya</b><span>8 deprem · Fay: 4.0 km</span></a><a class="il-card" data-il="malatya" href="il/malatya.html"><b>Malatya</b><span>33 deprem · Fay: 9.9 km</span></a><a class="il-card" data-il="manisa" href="il/manisa.html"><b>Manisa</b><span>24 deprem · Fay: 10.5 km</span></a><a class="il-card" data-il="mardin" href="il/mardin.html"><b>Mardin</b><span>1 deprem · Fay: 104.0 km</span></a><a class="il-card" data-il="mersin" href="il/mersin.html"><b>Mersin</b><span>12 deprem · Fay: 5.6 km</span></a><a class="il-card" data-il="muğla" href="il/mugla.html"><b>Muğla</b><span>121 deprem · Fay: 14.0 km</span></a><a class="il-card" data-il="muş" href="il/mus.html"><b>Muş</b><span>1 deprem · Fay: 17.8 km</span></a><a class="il-card" data-il="nevşehir" href="il/nevsehir.html"><b>Nevşehir</b><span>0 deprem · Fay: 11.3 km</span></a><a class="il-card" data-il="niğde" href="il/nigde.html"><b>Niğde</b><span>0 deprem · Fay: 7.7 km</span></a><a class="il-card" data-il="ordu" href="il/ordu.html"><b>Ordu</b><span>0 deprem · Fay: 25.2 km</span></a><a class="il-card" data-il="osmaniye" href="il/osmaniye.html"><b>Osmaniye</b><span>2 deprem · Fay: 1.1 km</span></a><a class="il-card" data-il="rize" href="il/rize.html"><b>Rize</b><span>0 deprem · Fay: 32.6 km</span></a><a class="il-card" data-il="sakarya" href="il/sakarya.html"><b>Sakarya</b><span>0 deprem · Fay: 5.0 km</span></a><a class="il-card" data-il="samsun" href="il/samsun.html"><b>Samsun</b><span>0 deprem · Fay: 39.7 km</span></a><a class="il-card" data-il="siirt" href="il/siirt.html"><b>Siirt</b><span>3 deprem · Fay: 3.0 km</span></a><a class="il-card" data-il="sinop" href="il/sinop.html"><b>Sinop</b><span>0 deprem · Fay: 58.6 km</span></a><a class="il-card" data-il="sivas" href="il/sivas.html"><b>Sivas</b><span>3 deprem · Fay: 8.7 km</span></a><a class="il-card" data-il="şanlıurfa" href="il/sanliurfa.html"><b>Şanlıurfa</b><span>4 deprem · Fay: 35.7 km</span></a><a class="il-card" data-il="şırnak" href="il/sirnak.html"><b>Şırnak</b><span>2 deprem · Fay: 28.9 km</span></a><a class="il-card" data-il="tekirdağ" href="il/tekirdag.html"><b>Tekirdağ</b><span>0 deprem · Fay: 31.9 km</span></a><a class="il-card" data-il="tokat" href="il/tokat.html"><b>Tokat</b><span>1 deprem · Fay: 13.7 km</span></a><a class="il-card" data-il="trabzon" href="il/trabzon.html"><b>Trabzon</b><span>3 deprem · Fay: 54.9 km</span></a><a class="il-card" data-il="tunceli" href="il/tunceli.html"><b>Tunceli</b><span>26 deprem · Fay: 4.7 km</span></a><a class="il-card" data-il="uşak" href="il/usak.html"><b>Uşak</b><span>0 deprem · Fay: 32.1 km</span></a><a class="il-card" data-il="van" href="il/van.html"><b>Van</b><span>152 deprem · Fay: 12.4 km</span></a><a class="il-card" data-il="yalova" href="il/yalova.html"><b>Yalova</b><span>0 deprem · Fay: 9.4 km</span></a><a class="il-card" data-il="yozgat" href="il/yozgat.html"><b>Yozgat</b><span>0 deprem · Fay: 23.5 km</span></a><a class="il-card" data-il="zonguldak" href="il/zonguldak.html"><b>Zonguldak</b><span>0 deprem · Fay: 59.5 km</span></a></div>
+    </div>
+
+    <footer>AfetRadar TR · <a href="sitemap.xml" style="color:#2563EB;">Sitemap</a> · Güncelleme: 27.12.2026 UTC</footer>
+  </div>
+  <script>
+    const inp = document.getElementById('ilAra');
+    const cards = Array.from(document.querySelectorAll('.il-card'));
+    inp.addEventListener('input', () => {
+      const q = inp.value.trim().toLowerCase();
+      cards.forEach(c => { c.style.display = c.dataset.il.includes(q) ? 'block' : 'none'; });
+    });
+  </script>
+</body>
+</html>

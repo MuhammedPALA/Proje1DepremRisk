@@ -173,3 +173,80 @@ def en_yakin_fay_bul(lat, lon):
                     min_dist = d
                     closest_fault = item["name"]
     return round(min_dist, 1), closest_fault
+
+
+def adres_ara_turkiye(sorgu: str, limit: int = 6) -> list[dict]:
+    """
+    Türkiye sınırları içinde ücretsiz adres / mahalle / ilçe arama (OSM Photon + Nominatim yedek).
+    Dönüş: [{"ad": str, "lat": float, "lon": float, "detay": str}, ...]
+    """
+    q = str(sorgu or "").strip()
+    if len(q) < 2:
+        return []
+    headers = {"User-Agent": "AfetRadarTR/6.0 (https://github.com/MuhammedPALA/Proje1DepremRisk)"}
+    sonuclar = []
+
+    # 1. Hızlı Photon (Komoot OSM) sorgusu — Türkiye bbox
+    try:
+        r = requests.get(
+            "https://photon.komoot.io/api/",
+            params={"q": q, "limit": limit, "bbox": "25.5,35.0,45.5,42.5"},
+            headers=headers,
+            timeout=10,
+        )
+        if r.status_code == 200:
+            for feat in r.json().get("features", []):
+                coords = feat.get("geometry", {}).get("coordinates", [])
+                props = feat.get("properties", {})
+                if len(coords) < 2:
+                    continue
+                lon, lat = float(coords[0]), float(coords[1])
+                if not (35.0 <= lat <= 42.5 and 25.5 <= lon <= 45.5):
+                    continue
+                parcalar = [
+                    props.get("name"),
+                    props.get("district") or props.get("locality"),
+                    props.get("city") or props.get("county"),
+                    props.get("state"),
+                ]
+                temiz_p = []
+                for p in parcalar:
+                    if p and str(p).strip() and str(p).strip() not in temiz_p:
+                        temiz_p.append(str(p).strip())
+                etiket = ", ".join(temiz_p) if temiz_p else f"{lat:.4f}, {lon:.4f}"
+                sonuclar.append({
+                    "ad": etiket,
+                    "lat": round(lat, 4),
+                    "lon": round(lon, 4),
+                    "detay": str(props.get("osm_value", "")),
+                })
+    except Exception:
+        pass
+
+    if sonuclar:
+        return sonuclar[:limit]
+
+    # 2. Yedek: OSM Nominatim (Türkiye sınırlı)
+    try:
+        r2 = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={"q": q, "countrycodes": "tr", "format": "json", "limit": limit, "accept-language": "tr"},
+            headers=headers,
+            timeout=10,
+        )
+        if r2.status_code == 200:
+            for item in r2.json():
+                lat = float(item.get("lat", 0))
+                lon = float(item.get("lon", 0))
+                if not (35.0 <= lat <= 42.5 and 25.5 <= lon <= 45.5):
+                    continue
+                sonuclar.append({
+                    "ad": str(item.get("display_name", f"{lat:.4f}, {lon:.4f}"))[:95],
+                    "lat": round(lat, 4),
+                    "lon": round(lon, 4),
+                    "detay": str(item.get("type", "")),
+                })
+    except Exception:
+        pass
+
+    return sonuclar[:limit]

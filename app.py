@@ -131,6 +131,34 @@ def canli_deprem_verisi_cek():
     return df_tr, guncelleme_zamani, uyarilar
 
 
+# ---------------- URL DEEP-LINK PARAMETRELERİ (?sayfa=konum&lat=...&lon=...&il=...) ----------------
+_qp = st.query_params
+_qp_sig = tuple(sorted((k, str(v)) for k, v in _qp.items()))
+if _qp_sig and st.session_state.get("_applied_qp_sig") != _qp_sig:
+    st.session_state["_applied_qp_sig"] = _qp_sig
+    _qp_sayfa = str(_qp.get("sayfa", "")).strip().lower()
+    if _qp_sayfa in ("harita", "hava", "analiz", "sismik", "konum", "tablo"):
+        st.session_state["aktif_sayfa"] = _qp_sayfa
+    if "lat" in _qp and "lon" in _qp:
+        try:
+            _qlat = float(_qp.get("lat"))
+            _qlon = float(_qp.get("lon"))
+            if 35.0 <= _qlat <= 42.5 and 25.5 <= _qlon <= 45.5:
+                st.session_state["konum_tik_lat"] = round(_qlat, 4)
+                st.session_state["konum_tik_lon"] = round(_qlon, 4)
+                st.session_state["konum_mod"] = "Haritada Tıklanan Nokta"
+                st.session_state["konum_etiket"] = str(_qp.get("ad", "")).strip()
+                if not _qp_sayfa:
+                    st.session_state["aktif_sayfa"] = "konum"
+        except (TypeError, ValueError):
+            pass
+    if "il" in _qp:
+        _qil = str(_qp.get("il", "")).strip()
+        if _qil:
+            st.session_state["deep_link_il"] = _qil
+            if _qp_sayfa == "konum" and "lat" not in _qp:
+                st.session_state["konum_alt_mod"] = "🏙️ 81 İl Tek Ekran Afet Karnesi + İl Özel PDF"
+
 # ---------------- SOL PANEL: VERİ & FİLTRELER ----------------
 st.sidebar.markdown("### ⚙️ Veri & Filtreler")
 arsiv_kullan = st.sidebar.toggle("🗄️ SQLite Tarihsel Arşivi Dahil Et", value=True)
@@ -159,7 +187,9 @@ if df_ham.empty:
     st.stop()
 
 iller_liste = ["Tümü"] + sorted(df_ham["il"].dropna().unique().tolist())
-secili_il = st.sidebar.selectbox("📍 İl Seçimi", iller_liste, index=0)
+_dl_il = st.session_state.get("deep_link_il", "")
+_il_idx = iller_liste.index(_dl_il) if (_dl_il in iller_liste and st.session_state.get("aktif_sayfa") != "konum") else 0
+secili_il = st.sidebar.selectbox("📍 İl Seçimi", iller_liste, index=_il_idx)
 
 min_m_val, max_m_val = float(df_ham["buyukluk"].min()), float(df_ham["buyukluk"].max())
 min_mag = st.sidebar.slider("🌋 Minimum Büyüklük (M)", round(min_m_val, 1), round(max_m_val, 1), round(min_m_val, 1), 0.1)

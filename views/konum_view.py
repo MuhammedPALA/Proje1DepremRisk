@@ -1,4 +1,5 @@
 """Sayfa 5: Tek Tıkla Konum Risk Karnesi + Deprem Senaryo Simülatörü"""
+from urllib.parse import quote
 import numpy as np
 import pandas as pd
 import folium
@@ -6,11 +7,12 @@ import plotly.express as px
 import streamlit as st
 from streamlit_folium import st_folium
 
-from core.geo import FAULT_DATA, en_yakin_fay_bul
+from core.geo import FAULT_DATA, adres_ara_turkiye, en_yakin_fay_bul
 from core.gmpe import TBDY_ZEMIN_SINIFLARI, akkar_kale_pga_pgv, tbdy_zemin_kiyaslama_tablosu
 from core.hazards import fetch_acil_altyapi_overpass, fetch_hava_kalitesi_81il
 from core.maps import renk_getir
 from core.models import konum_risk_karnesi, deprem_senaryo_simulasyonu
+from core.share_card import CANLI_PANEL_URL, paylasim_karti_png_uret
 from core.tamp import TAMP_SEVIYELERI, senaryodan_tamp_seviyesi, tamp_aktivasyon_tablosu
 from core.ui import render_kpi_cards, section_header
 from core.weather import il_merkezleri_getir, fetch_turkiye_hava_durumu
@@ -40,7 +42,9 @@ def _render_il_afet_karnesi(df_ham: pd.DataFrame):
 
     merkezler = il_merkezleri_getir()
     iller_81 = sorted(merkezler["il"].tolist()) if not merkezler.empty else sorted(df_ham["il"].dropna().unique().tolist())
-    secili_il = st.selectbox("📍 İl Seçin (81 İl)", iller_81, index=iller_81.index("İstanbul") if "İstanbul" in iller_81 else 0)
+    _dl_il = st.session_state.get("deep_link_il", "")
+    _varsayilan_idx = iller_81.index(_dl_il) if _dl_il in iller_81 else (iller_81.index("İstanbul") if "İstanbul" in iller_81 else 0)
+    secili_il = st.selectbox("📍 İl Seçin (81 İl)", iller_81, index=_varsayilan_idx)
 
     il_row = merkezler[merkezler["il"] == secili_il]
     il_lat = float(il_row.iloc[0]["enlem"]) if not il_row.empty else 39.0
@@ -148,12 +152,16 @@ def render_konum_view(df_ham: pd.DataFrame):
         badge="CBS & TBDY-2018",
         accent="#DC2626",
     )
+    _alt_secenekler = ["📍 Nokta / Harita Tıklaması & Acil Altyapı", "🏙️ 81 İl Tek Ekran Afet Karnesi + İl Özel PDF"]
+    _alt_idx = 1 if st.session_state.get("konum_alt_mod") == _alt_secenekler[1] else 0
     konum_mod = st.radio(
         "Konum Modu",
-        ["📍 Nokta / Harita Tıklaması & Acil Altyapı", "🏙️ 81 İl Tek Ekran Afet Karnesi + İl Özel PDF"],
+        _alt_secenekler,
+        index=_alt_idx,
         horizontal=True,
         label_visibility="collapsed",
     )
+    st.session_state["konum_alt_mod"] = konum_mod
     if konum_mod.startswith("🏙️"):
         _render_il_afet_karnesi(df_ham)
         return
@@ -164,7 +172,48 @@ def render_konum_view(df_ham: pd.DataFrame):
     if "konum_mod" not in st.session_state:
         st.session_state["konum_mod"] = "İstanbul (Merkez)"
 
+    # ---------------- ADRES / MAHALLE / İLÇE ARAMA KUTUSU ----------------
     with st.container(border=True):
+        with st.form("adres_arama_form", clear_on_submit=False):
+            ar1, ar2 = st.columns([4, 1])
+            adres_sorgu = ar1.text_input(
+                "🔍 Evin, Mahallen veya İlçeni Ara",
+                placeholder="Örn: Kadıköy Moda, Karşıyaka İzmir, Çankaya Ankara, Sındırgı Balıkesir...",
+                label_visibility="collapsed",
+            )
+            ara_tik = ar2.form_submit_button("🔍 Adres Bul", use_container_width=True, type="primary")
+        if ara_tik and adres_sorgu.strip():
+            with st.spinner("Türkiye adres veri tabanında aranıyor..."):
+                bulunanlar = adres_ara_turkiye(adres_sorgu.strip(), limit=6)
+            st.session_state["adres_sonuclari"] = bulunanlar
+            if bulunanlar:
+                st.session_state["konum_tik_lat"] = bulunanlar[0]["lat"]
+                st.session_state["konum_tik_lon"] = bulunanlar[0]["lon"]
+                st.session_state["konum_mod"] = "Haritada Tıklanan Nokta"
+                st.session_state["konum_etiket"] = bulunanlar[0]["ad"]
+                st.rerun()
+            else:
+                st.warning("Bu arama için Türkiye içinde eşleşen adres bulunamadı. İlçe veya il adı ekleyerek tekrar deneyin.")
+
+        if st.session_state.get("adres_sonuclari"):
+            sonuc_list = st.session_state["adres_sonuclari"]
+            if len(sonuc_list) > 1:
+                sec_adres = st.selectbox(
+                    "📍 Bulunan Konumlar (Değiştirmek için seçin)",
+                    options=range(len(sonuc_list)),
+                    format_func=lambda i: f"{sonuc_list[i]['ad']} ({sonuc_list[i]['lat']}, {sonuc_list[i]['lon']})",
+                    key="adres_sonuc_sec",
+                )
+                if (
+                    abs(st.session_state["konum_tik_lat"] - sonuc_list[sec_adres]["lat"]) > 1e-4
+                    or abs(st.session_state["konum_tik_lon"] - sonuc_list[sec_adres]["lon"]) > 1e-4
+                ):
+                    st.session_state["konum_tik_lat"] = sonuc_list[sec_adres]["lat"]
+                    st.session_state["konum_tik_lon"] = sonuc_list[sec_adres]["lon"]
+                    st.session_state["konum_mod"] = "Haritada Tıklanan Nokta"
+                    st.session_state["konum_etiket"] = sonuc_list[sec_adres]["ad"]
+                    st.rerun()
+
         kc1, kc2, kc3, kc4 = st.columns([1.4, 1, 1, 1.2])
         sehir_listesi = list(SEHIR_KOORD.keys())
         secili_nokta = kc1.selectbox(
@@ -176,6 +225,7 @@ def render_konum_view(df_ham: pd.DataFrame):
             st.session_state["konum_mod"] = secili_nokta
             if SEHIR_KOORD[secili_nokta] is not None:
                 st.session_state["konum_tik_lat"], st.session_state["konum_tik_lon"] = SEHIR_KOORD[secili_nokta]
+                st.session_state["konum_etiket"] = secili_nokta
 
         def_lat = float(np.clip(st.session_state["konum_tik_lat"], 35.0, 42.5))
         def_lon = float(np.clip(st.session_state["konum_tik_lon"], 25.5, 45.5))
@@ -404,3 +454,67 @@ def render_konum_view(df_ham: pd.DataFrame):
         st.dataframe(df_altyapi[["Tür", "Ad", "Mesafe (km)"]].head(20), use_container_width=True, height=240, hide_index=True)
     elif altyapi_aktif:
         st.info("Bu yarıçapta OpenStreetMap kaydı bulunamadı — tarama mesafesini artırabilirsiniz.")
+
+    # ---------------- PAYLAŞILABİLİR MAHALLE RİSK KARTI (PNG) & DİREKT LİNK ----------------
+    section_header(
+        "📲",
+        "Konum Risk Karnesini Paylaş (WhatsApp / Instagram Story Kartı & Direkt Link)",
+        "Seçili mahalle veya adres için yüksek çözünürlüklü PNG özet kartı indirin veya doğrudan bu koordinatı açan linki paylaşın.",
+        badge="Viral Paylaşım",
+        accent="#7C3AED",
+    )
+    konum_baslik = st.session_state.get("konum_etiket") or (
+        secili_nokta if secili_nokta != "Haritada Tıklanan Nokta" else f"{karne['il']} ({k_lat:.3f}, {k_lon:.3f})"
+    )
+    yakin_hast_str = None
+    yakin_top_str = None
+    if not df_altyapi.empty:
+        _h = df_altyapi[df_altyapi["Tür"] == "🏥 Hastane"]
+        _t = df_altyapi[df_altyapi["Tür"].isin(["🏕️ Toplanma Alanı", "🌳 Park / Açık Alan"])]
+        if not _h.empty:
+            yakin_hast_str = f"{_h.iloc[0]['Mesafe (km)']} km ({str(_h.iloc[0]['Ad'])[:18]})"
+        if not _t.empty:
+            yakin_top_str = f"{_t.iloc[0]['Mesafe (km)']} km ({str(_t.iloc[0]['Ad'])[:18]})"
+
+    paylas_url = (
+        f"{CANLI_PANEL_URL}/?sayfa=konum&lat={k_lat:.4f}&lon={k_lon:.4f}"
+        f"&ad={quote(str(konum_baslik)[:48])}"
+    )
+    wa_mesaj = (
+        f"🌋 {konum_baslik} Deprem Risk Karnesi (AfetRadar TR)\n"
+        f"• Risk Derecesi: {karne['risk_derecesi']} ({karne['risk_skoru']}/100)\n"
+        f"• En Yakın Diri Fay: {karne['fay_mesafesi_km']} km ({karne['en_yakin_fay']})\n"
+        f"• Mw {sen_ozel_m:.1f} ({secili_zemin}) Senaryo: MMI {gmpe_res['mmi']:.1f} / {gmpe_res['pga_g']:.2f}g\n"
+        f"Sen de mahallene bak: {paylas_url}"
+    )
+    wa_link = f"https://wa.me/?text={quote(wa_mesaj)}"
+
+    with st.container(border=True):
+        sh1, sh2 = st.columns([1.2, 1.8])
+        with sh1:
+            png_bytes = paylasim_karti_png_uret(
+                konum_ad=konum_baslik,
+                karne=karne,
+                gmpe_res=gmpe_res,
+                zemin_sinifi=secili_zemin,
+                senaryo_m=float(sen_ozel_m),
+                yakin_hastane=yakin_hast_str,
+                yakin_toplanma=yakin_top_str,
+            )
+            st.download_button(
+                label="🖼️ WhatsApp / Story Kartı İndir (PNG)",
+                data=png_bytes,
+                file_name=f"AfetRadar_{karne['il']}_Risk_Karti.png",
+                mime="image/png",
+                type="primary",
+                use_container_width=True,
+            )
+            st.link_button(
+                "💬 WhatsApp'ta Direkt Paylaş",
+                wa_link,
+                use_container_width=True,
+            )
+        with sh2:
+            st.markdown("**🔗 Bu Konumu Doğrudan Açan Paylaşım Linki:**")
+            st.code(paylas_url, language=None)
+            st.caption("Bu linke tıklayan kişi doğrudan seçtiğiniz koordinatın haritası ve risk karnesiyle açılır.")
