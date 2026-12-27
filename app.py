@@ -206,8 +206,64 @@ fay_max_km = st.sidebar.slider("📏 Maks. Faya Mesafe (km)", 5, max_fay_data, m
 dt_series = pd.to_datetime(df_ham["tarih_tr"], errors="coerce")
 min_date = dt_series.min().date() if dt_series.notna().any() else pd.Timestamp.today().date()
 max_date = dt_series.max().date() if dt_series.notna().any() else pd.Timestamp.today().date()
-tarih_araligi = st.sidebar.date_input("📅 Tarih Aralığı", value=(min_date, max_date), min_value=min_date, max_value=max_date)
-t_bas, t_bit = tarih_araligi if (isinstance(tarih_araligi, tuple) and len(tarih_araligi) == 2) else (min_date, max_date)
+
+_DONEM_GUN = {
+    "Tüm Arşiv": None,
+    "Son 24 Saat": 1,
+    "Son 7 Gün": 7,
+    "Son 30 Gün": 30,
+    "Son 90 Gün": 90,
+    "Özel Aralık": "custom",
+}
+
+if "flt_t_bas" not in st.session_state:
+    st.session_state["flt_t_bas"] = min_date
+if "flt_t_bit" not in st.session_state:
+    st.session_state["flt_t_bit"] = max_date
+if "flt_tarih_mod" not in st.session_state:
+    st.session_state["flt_tarih_mod"] = "Tüm Arşiv"
+
+def _donem_degisti():
+    mod = st.session_state.get("flt_tarih_mod", "Tüm Arşiv")
+    gun = _DONEM_GUN.get(mod)
+    if gun is None:
+        st.session_state["flt_t_bas"] = min_date
+        st.session_state["flt_t_bit"] = max_date
+    elif isinstance(gun, int):
+        hedef_bas = (pd.Timestamp(max_date) - pd.Timedelta(days=gun)).date()
+        st.session_state["flt_t_bas"] = max(min_date, hedef_bas)
+        st.session_state["flt_t_bit"] = max_date
+
+def _manuel_tarih_degisti():
+    st.session_state["flt_tarih_mod"] = "Özel Aralık"
+
+# Güvenli sınır sıkıştırma (yeni veri geldiğinde widget hata vermesin)
+st.session_state["flt_t_bas"] = min(max(st.session_state["flt_t_bas"], min_date), max_date)
+st.session_state["flt_t_bit"] = min(max(st.session_state["flt_t_bit"], min_date), max_date)
+
+st.sidebar.selectbox(
+    "📅 Tarih Dönemi",
+    list(_DONEM_GUN.keys()),
+    key="flt_tarih_mod",
+    on_change=_donem_degisti,
+)
+td1, td2 = st.sidebar.columns(2)
+t_bas = td1.date_input(
+    "Başlangıç",
+    min_value=min_date,
+    max_value=max_date,
+    key="flt_t_bas",
+    on_change=_manuel_tarih_degisti,
+)
+t_bit = td2.date_input(
+    "Bitiş",
+    min_value=min_date,
+    max_value=max_date,
+    key="flt_t_bit",
+    on_change=_manuel_tarih_degisti,
+)
+if t_bas > t_bit:
+    t_bas, t_bit = t_bit, t_bas
 
 if "konsensus_kaynaklar" in df_ham.columns and secili_kaynaklar:
     kaynak_mask = df_ham["kaynak"].isin(secili_kaynaklar) | df_ham["konsensus_kaynaklar"].fillna("").apply(

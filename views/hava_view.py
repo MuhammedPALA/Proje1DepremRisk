@@ -70,6 +70,7 @@ def render_hava_view():
             "📅 Tahmin Günü Seçimi (Varsayılan: Bugün)",
             options=list(range(len(gun_etiketleri))),
             index=0,
+            key="hava_tahmin_gunu",
             format_func=lambda idx: gun_etiketleri[idx],
         )
         df_hava = parse_hava_gun(hava_payload, gun_index=secili_gun_idx)
