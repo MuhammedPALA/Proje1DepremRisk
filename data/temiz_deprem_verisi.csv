@@ -1,4 +1,11 @@
 tarih,tarih_tr,buyukluk,derinlik,enlem,boylam,yer,il,saat,ay,kaynak,konsensus_kurum_sayisi,konsensus_kaynaklar,mag_farki_max,fay_mesafesi_km,en_yakin_fay,tahmini_mmi,oncelik_skoru,oncelik,tamp_seviye,nufus,yogunluk,maruziyet_skoru,kume_id
+2026-12-30 03:42:52.000+00:00,2026-12-30 06:42:52,2.2,17.08,38.93767,43.67567,Muradiye (Van),Van,6,2026-12,AFAD,2,AFAD+EMSC,0.0,0.5,EMME,1.99,30.64,Düşük,İzleme (S0),1127612.0,53.9,46.56,7
+2026-12-30 03:24:08.000+00:00,2026-12-30 06:24:08,2.0,7.0,37.72033,30.13783,Burdur Gölü - [06.66 km] Merkez (Burdur),Burdur,6,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.3,4.7,SHARE,3.04,35.45,Düşük,İzleme (S0),277452.0,38.7,52.34,-1
+2026-12-30 03:02:34.000+00:00,2026-12-30 06:02:34,2.4,6.99,37.77533,36.16867,Saimbeyli (Adana),Adana,6,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.0,13.5,EMME,3.64,32.82,Düşük,İzleme (S0),2270298.0,164.0,54.63,3
+2026-12-30 02:08:39.000+00:00,2026-12-30 05:08:39,2.5,12.28,35.52433,26.76383,Ege Denizi - [143.67 km] Datça (Muğla),Muğla,5,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.6,7.2,SHARE,2.94,26.91,Düşük,İzleme (S0),1066736.0,84.3,42.46,2
+2026-12-30 01:26:27.000+00:00,2026-12-30 04:26:27,2.4,7.0,36.89583,25.88567,Ege Denizi,Muğla,4,2026-12,AFAD,1,AFAD,0.0,8.7,SHARE,3.64,32.82,Düşük,İzleme (S0),1066736.0,84.3,51.78,-1
+2026-12-29 23:34:30.000+00:00,2026-12-30 02:34:30,2.5,20.3,35.729,26.66933,Ege Denizi - [127.94 km] Datça (Muğla),Muğla,2,2026-12,AFAD,1,AFAD,0.0,4.0,SHARE,2.17,28.91,Düşük,İzleme (S0),1066736.0,84.3,45.61,2
+2026-12-29 22:59:13.000+00:00,2026-12-30 01:59:13,2.5,7.36,35.58083,26.58917,Ege Denizi - [145.71 km] Datça (Muğla),Muğla,1,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.6,0.5,SHARE,3.72,40.91,Düşük,İzleme (S0),1066736.0,84.3,64.55,2
 2026-12-29 22:04:04.000+00:00,2026-12-30 01:04:04,2.0,15.4,38.9795,43.6695,ALKASNAK-MURADIYE (VAN),Van,1,2026-12,Kandilli,2,EMSC+Kandilli,0.0,2.1,SHARE,1.84,28.45,Düşük,İzleme (S0),1127612.0,53.9,43.23,7
 2026-12-29 21:07:46.000+00:00,2026-12-30 00:07:46,2.0,6.43,35.5025,27.095,Ege Denizi - [136.00 km] Datça (Muğla),Muğla,0,2026-12,AFAD,1,AFAD,0.0,9.7,SHARE,3.17,28.45,Düşük,İzleme (S0),1066736.0,84.3,44.89,2
 2026-12-29 20:41:27.000+00:00,2026-12-29 23:41:27,2.0,10.39,38.96833,43.61683,Muradiye (Van),Van,23,2026-12,AFAD,3,AFAD+EMSC+Kandilli,0.1,1.2,EMME,2.44,28.45,Düşük,İzleme (S0),1127612.0,53.9,43.23,7
