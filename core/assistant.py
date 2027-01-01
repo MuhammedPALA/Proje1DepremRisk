@@ -89,7 +89,7 @@ def _zaman_ve_mag_filtrele(df: pd.DataFrame, q: str) -> tuple[pd.DataFrame, str]
     sub = df.copy()
     delta, zaman_etiket = _zaman_penceresi_bul(q)
     if delta is not None and "tarih_tr" in sub.columns:
-        dt = pd.to_datetime(sub["tarih_tr"], errors="coerce")
+        dt = pd.to_datetime(sub["tarih_tr"], format="mixed", errors="coerce")
         if dt.notna().any():
             ref = dt.max()
             sub = sub[dt >= (ref - delta)]

@@ -137,7 +137,7 @@ def gutenberg_richter_b_degeri(df, mc=3.0, pencere_gun=None):
         return None, None, 0
     sub = df
     if pencere_gun is not None and "tarih_tr" in df.columns:
-        dt = pd.to_datetime(df["tarih_tr"], errors="coerce")
+        dt = pd.to_datetime(df["tarih_tr"], format="mixed", errors="coerce")
         if dt.notna().any():
             max_dt = dt.max()
             sub = df[dt >= (max_dt - pd.Timedelta(days=pencere_gun))]
@@ -244,7 +244,7 @@ def sismik_anomali_hesapla(df: pd.DataFrame) -> pd.DataFrame:
     if df is None or df.empty or "tarih_tr" not in df.columns:
         return pd.DataFrame()
     tmp = df.copy()
-    tmp["dt"] = pd.to_datetime(tmp["tarih_tr"], errors="coerce")
+    tmp["dt"] = pd.to_datetime(tmp["tarih_tr"], format="mixed", errors="coerce")
     tmp = tmp.dropna(subset=["dt"])
     if tmp.empty:
         return pd.DataFrame()
@@ -273,8 +273,8 @@ def omori_artci_analizi(df: pd.DataFrame, ana_sok: pd.Series, yaricap_km: float 
         return {"artci_sayisi": 0, "gunluk_df": pd.DataFrame(), "K": 0.0, "p": 1.0, "c": 0.5}
 
     tmp = df.copy()
-    tmp["dt"] = pd.to_datetime(tmp["tarih_tr"], errors="coerce")
-    t0 = pd.to_datetime(ana_sok["tarih_tr"], errors="coerce")
+    tmp["dt"] = pd.to_datetime(tmp["tarih_tr"], format="mixed", errors="coerce")
+    t0 = pd.to_datetime(ana_sok["tarih_tr"], format="mixed", errors="coerce")
     if pd.isna(t0):
         return {"artci_sayisi": 0, "gunluk_df": pd.DataFrame(), "K": 0.0, "p": 1.0, "c": 0.5}
 

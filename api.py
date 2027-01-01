@@ -272,7 +272,7 @@ async def uyarilar(request: Request) -> JSONResponse:
     df = _load_deprem_df()
     if not df.empty and "tarih_tr" in df.columns:
         tmp = df.copy()
-        tmp["_dt"] = pd.to_datetime(tmp["tarih_tr"], errors="coerce")
+        tmp["_dt"] = pd.to_datetime(tmp["tarih_tr"], format="mixed", errors="coerce")
         son_dt = tmp["_dt"].max()
         if pd.notna(son_dt):
             pencere = tmp[tmp["_dt"] >= (son_dt - pd.Timedelta(hours=48))]

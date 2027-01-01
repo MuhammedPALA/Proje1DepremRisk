@@ -190,7 +190,7 @@ def render_deprem_view(df_filtre: pd.DataFrame):
     )
     dc1, dc2 = st.columns(2)
     with dc1:
-        dt_all = pd.to_datetime(df_filtre["tarih_tr"], errors="coerce")
+        dt_all = pd.to_datetime(df_filtre["tarih_tr"], format="mixed", errors="coerce")
         tmp_g = df_filtre.assign(_dt=dt_all).dropna(subset=["_dt"]).copy()
         if not tmp_g.empty:
             son_t = tmp_g["_dt"].max()
@@ -236,7 +236,7 @@ def render_deprem_view(df_filtre: pd.DataFrame):
         accent="#0F172A",
     )
 
-    dt_ilk15 = pd.to_datetime(df_ilk15["tarih_tr"], errors="coerce")
+    dt_ilk15 = pd.to_datetime(df_ilk15["tarih_tr"], format="mixed", errors="coerce")
     ref_dt = dt_ilk15.max() if dt_ilk15.notna().any() else pd.Timestamp.now()
     gecen_gun = np.maximum(0.0, (ref_dt - dt_ilk15).dt.total_seconds().fillna(999999.0) / 86400.0)
     df_ilk15["guncel_oncelik"] = ((1.0 / (1.0 + gecen_gun / 3.0)) * (40.0 + df_ilk15["oncelik_skoru"].fillna(0.0))).round(2)

@@ -146,7 +146,7 @@ def render_sismik_view(df_filtre: pd.DataFrame, df_ham: pd.DataFrame, b_val, b_e
         accent="#0284C7",
     )
     df_anim = df_filtre.copy()
-    df_anim["gun_str"] = pd.to_datetime(df_anim["tarih_tr"], errors="coerce").dt.strftime("%Y-%m-%d")
+    df_anim["gun_str"] = pd.to_datetime(df_anim["tarih_tr"], format="mixed", errors="coerce").dt.strftime("%Y-%m-%d")
     df_anim = df_anim.dropna(subset=["gun_str"]).sort_values("gun_str")
     if not df_anim.empty:
         fig_anim = px.scatter_geo(

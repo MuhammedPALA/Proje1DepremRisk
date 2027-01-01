@@ -85,7 +85,7 @@ def canli_deprem_verisi_cek():
         try:
             eski = pd.read_csv(csv_path)
             if not eski.empty:
-                eski["tarih"] = pd.to_datetime(eski["tarih"], utc=True, errors="coerce")
+                eski["tarih"] = pd.to_datetime(eski["tarih"], format="mixed", utc=True, errors="coerce")
                 eski = eski.dropna(subset=["tarih", "buyukluk", "enlem", "boylam"])
                 dfs.append(eski)
         except Exception:
@@ -203,9 +203,10 @@ secili_kaynaklar = st.sidebar.multiselect("📡 Veri Kaynağı", kaynak_secenekl
 max_fay_data = int(max(50, df_ham["fay_mesafesi_km"].max())) + 5
 fay_max_km = st.sidebar.slider("📏 Maks. Faya Mesafe (km)", 5, max_fay_data, max_fay_data, 5)
 
-dt_series = pd.to_datetime(df_ham["tarih_tr"], errors="coerce")
+dt_series = pd.to_datetime(df_ham["tarih_tr"], format="mixed", errors="coerce")
 min_date = dt_series.min().date() if dt_series.notna().any() else pd.Timestamp.today().date()
 max_date = dt_series.max().date() if dt_series.notna().any() else pd.Timestamp.today().date()
+takvim_max = max(max_date, pd.Timestamp.today().date())
 
 _DONEM_GUN = {
     "Tüm Arşiv": None,
@@ -238,8 +239,8 @@ def _manuel_tarih_degisti():
     st.session_state["flt_tarih_mod"] = "Özel Aralık"
 
 # Güvenli sınır sıkıştırma (yeni veri geldiğinde widget hata vermesin)
-st.session_state["flt_t_bas"] = min(max(st.session_state["flt_t_bas"], min_date), max_date)
-st.session_state["flt_t_bit"] = min(max(st.session_state["flt_t_bit"], min_date), max_date)
+st.session_state["flt_t_bas"] = min(max(st.session_state["flt_t_bas"], min_date), takvim_max)
+st.session_state["flt_t_bit"] = min(max(st.session_state["flt_t_bit"], min_date), takvim_max)
 
 st.sidebar.selectbox(
     "📅 Tarih Dönemi",
@@ -247,18 +248,19 @@ st.sidebar.selectbox(
     key="flt_tarih_mod",
     on_change=_donem_degisti,
 )
-td1, td2 = st.sidebar.columns(2)
-t_bas = td1.date_input(
-    "Başlangıç",
+t_bas = st.sidebar.date_input(
+    "📆 Başlangıç Tarihi",
     min_value=min_date,
-    max_value=max_date,
+    max_value=takvim_max,
+    format="DD.MM.YYYY",
     key="flt_t_bas",
     on_change=_manuel_tarih_degisti,
 )
-t_bit = td2.date_input(
-    "Bitiş",
+t_bit = st.sidebar.date_input(
+    "📆 Bitiş Tarihi",
     min_value=min_date,
-    max_value=max_date,
+    max_value=takvim_max,
+    format="DD.MM.YYYY",
     key="flt_t_bit",
     on_change=_manuel_tarih_degisti,
 )

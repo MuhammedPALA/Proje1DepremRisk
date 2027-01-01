@@ -161,7 +161,7 @@ def fetch_usgs_tarihsel_5yil(yil_sayisi: int = 5, minmag: float = 4.0) -> pd.Dat
     if temiz.empty:
         return temiz
     tr = temiz[temiz["il"] != "Bilinmiyor / Yurt Dışı"].copy()
-    tr["yil"] = pd.to_datetime(tr["tarih_tr"], errors="coerce").dt.year
+    tr["yil"] = pd.to_datetime(tr["tarih_tr"], format="mixed", errors="coerce").dt.year
     return tr.dropna(subset=["yil"]).copy()
 
 
@@ -228,7 +228,7 @@ def clean_df(df):
     date_col = next((c for c in df.columns if c.lower() in ["date", "time", "eventdate"]), None)
     if date_col:
         if df["kaynak"].iloc[0] == "Kandilli":
-            df["tarih_tr"] = pd.to_datetime(df[date_col], errors="coerce")
+            df["tarih_tr"] = pd.to_datetime(df[date_col], format="mixed", errors="coerce")
             df["tarih"] = df["tarih_tr"].dt.tz_localize("Europe/Istanbul", ambiguous="NaT", nonexistent="shift_forward").dt.tz_convert("UTC")
         else:
             try:
@@ -236,7 +236,7 @@ def clean_df(df):
                 if pd.notna(sample) and sample > 1e12:
                     df["tarih"] = pd.to_datetime(df[date_col], unit="ms", utc=True, errors="coerce")
                 else:
-                    df["tarih"] = pd.to_datetime(df[date_col], utc=True, errors="coerce")
+                    df["tarih"] = pd.to_datetime(df[date_col], format="mixed", utc=True, errors="coerce")
             except Exception:
                 df["tarih"] = pd.to_datetime(df[date_col], utc=True, errors="coerce")
             df["tarih_tr"] = df["tarih"].dt.tz_convert("Europe/Istanbul").dt.tz_localize(None)

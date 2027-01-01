@@ -31,7 +31,7 @@ def arsivi_guncelle():
         try:
             eski = pd.read_csv(CSV_PATH)
             if not eski.empty:
-                eski["tarih"] = pd.to_datetime(eski["tarih"], utc=True, errors="coerce")
+                eski["tarih"] = pd.to_datetime(eski["tarih"], format="mixed", utc=True, errors="coerce")
                 eski = eski.dropna(subset=["tarih", "buyukluk", "enlem", "boylam"])
                 dfs.append(eski)
                 print(f"Mevcut kalıcı arşiv yüklendi: {len(eski)} kayıt")
